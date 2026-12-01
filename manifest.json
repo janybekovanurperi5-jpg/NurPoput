@@ -1,0 +1,78 @@
+{
+  "id": "/?source=pwa",
+  "name": "NurPoput",
+  "short_name": "NurPoput",
+  "description": "NurPoput — сервис попутчиков и быстрой доставки посылок по Кыргызстану",
+  "lang": "ru",
+  "dir": "ltr",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#087f5b",
+  "theme_color": "#087f5b",
+  "categories": ["travel", "transport", "business"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Найти машину",
+      "short_name": "Найти",
+      "description": "Поиск попутных машин по Кыргызстану",
+      "url": "/?page=find",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Опубликовать поездку",
+      "short_name": "Поездка",
+      "description": "Опубликовать поездку водителем",
+      "url": "/?page=publish",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Отправить посылку",
+      "short_name": "Посылка",
+      "description": "Доставка посылок между городами",
+      "url": "/?page=parcels",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

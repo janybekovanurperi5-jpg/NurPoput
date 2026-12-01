@@ -1,0 +1,31 @@
+{
+  "name": "nurpoput",
+  "version": "1.0.0",
+  "description": "NurPoput — сервис попутчиков и доставки посылок по Кыргызстану",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "build": "node scripts/prepare-www.js",
+    "cap:sync": "node scripts/prepare-www.js && npx cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/ios": "^9.0.0",
+    "@netlify/blobs": "^8.1.0"
+  },
+  "keywords": [
+    "carpooling",
+    "rides",
+    "kyrgyzstan",
+    "nurpoput",
+    "pwa"
+  ],
+  "author": "NurPoput Team",
+  "license": "ISC",
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0"
+  }
+}
