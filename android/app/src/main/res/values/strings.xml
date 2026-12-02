@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">NurPoput</string>
+    <string name="title_activity_main">NurPoput</string>
+    <string name="package_name">kg.nurpoput.app</string>
+    <string name="custom_url_scheme">kg.nurpoput.app</string>
+</resources>
