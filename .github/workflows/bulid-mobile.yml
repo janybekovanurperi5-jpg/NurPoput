@@ -2,51 +2,41 @@ name: Build Nurpoput KG Android
 
 on:
 workflow_dispatch:
-push:
-branches:
-- main
 
 jobs:
 build-android:
-name: Build Android APK and AAB
 runs-on: ubuntu-latest
-
 steps:
-  - name: Checkout repository
-    uses: actions/checkout@v4
+- name: Checkout
+uses: actions/checkout@v4
 
-  - name: Setup Node.js
+  - name: Setup Node
     uses: actions/setup-node@v4
     with:
       node-version: "22"
 
-  - name: Setup Java 21
+  - name: Setup Java
     uses: actions/setup-java@v4
     with:
       distribution: temurin
       java-version: "21"
 
-  - name: Install dependencies and sync Capacitor
+  - name: Install and build
     run: |
       npm install
       npm run build
       npx cap sync android
 
-  - name: Make gradlew executable
-    run: chmod +x android/gradlew
+  - name: Build APK and AAB
+    run: |
+      cd android
+      chmod +x gradlew
+      ./gradlew assembleDebug bundleRelease
 
-  - name: Build Android Debug APK
-    working-directory: android
-    run: ./gradlew assembleDebug
-
-  - name: Build Android Release AAB
-    working-directory: android
-    run: ./gradlew bundleRelease
-
-  - name: Upload Android APK and AAB
+  - name: Upload Android files
     uses: actions/upload-artifact@v4
     with:
-      name: nurpoput-android-build
+      name: nurpoput-android
       path: |
         android/app/build/outputs/apk/debug/app-debug.apk
         android/app/build/outputs/bundle/release/app-release.aab
