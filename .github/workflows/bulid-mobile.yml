@@ -22,18 +22,82 @@ jobs:
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: "temurin"
           java-version: "21"
 
-      - name: Install and build
-        run: |
-          npm install
-          npm run build
-          npx cap sync android
+      - name: Install dependencies
+        run: npm install
 
-      - name: Build APK and AAB
-        working-directory: android
+      - name: Prepare web assets and Android project
         run: |
+          node << 'EOF'
+          const fs = require("fs");
+          const path = require("path");
+          const files = [
+            "index.html", "200.html", "404.html", "offline.html", "privacy.html",
+            "manifest.json", "robots.txt", "sitemap.xml", "script.js", "style.css", "sw.js",
+            "apple-touch-icon.png", "apple-touch-icon-180x180.png",
+            "icon-192.png", "icon-192.svg", "icon-512.png", "icon-512.svg",
+            "screenshot-desktop.png", "screenshot-mobile.png"
+          ];
+          fs.rmSync("www", { recursive: true, force: true });
+          fs.mkdirSync("www", { recursive: true });
+          let count = 0;
+          for (const f of files) {
+            if (fs.existsSync(f)) {
+              fs.copyFileSync(f, path.join("www", f));
+              count++;
+            }
+          }
+          console.log("Copied to www:", count);
+          EOF
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          node << 'EOF'
+          const fs = require("fs");
+          const manifestPath = "android/app/src/main/AndroidManifest.xml";
+          let xml = fs.readFileSync(manifestPath, "utf8");
+          if (!xml.includes("ACCESS_FINE_LOCATION")) {
+            xml = xml.replace(
+              '<uses-permission android:name="android.permission.INTERNET" />',
+              `<uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <queries>
+                <intent><action android:name="android.intent.action.DIAL" /><data android:scheme="tel" /></intent>
+                <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
+              </queries>`
+            );
+            fs.writeFileSync(manifestPath, xml, "utf8");
+            console.log("Updated AndroidManifest.xml with GPS, Camera, and Tel permissions.");
+          }
+          EOF
+
+      - name: Generate Android icons and splash
+        continue-on-error: true
+        run: |
+          node << 'EOF'
+          const fs = require("fs");
+          (async () => {
+            if (!fs.existsSync("icon-512.png")) return;
+            fs.mkdirSync("assets", { recursive: true });
+            const sharp = require(require.resolve("sharp", { paths: [process.cwd(), "node_modules/@capacitor/assets/node_modules"] }));
+            await sharp("icon-512.png").resize(1024, 1024).png().toFile("assets/icon-only.png");
+            await sharp("icon-512.png").resize(1024, 1024).png().toFile("assets/icon-foreground.png");
+            await sharp({ create: { width: 1024, height: 1024, channels: 4, background: { r: 8, g: 127, b: 91, alpha: 1 } } }).png().toFile("assets/icon-background.png");
+            const logo = await sharp("icon-512.png").resize(600, 600).png().toBuffer();
+            await sharp({ create: { width: 2732, height: 2732, channels: 4, background: { r: 8, g: 127, b: 91, alpha: 1 } } }).composite([{ input: logo, gravity: "center" }]).png().toFile("assets/splash.png");
+          })();
+          EOF
+          npx capacitor-assets generate --android
+
+      - name: Sync Capacitor and build APK & AAB
+        run: |
+          npx cap sync android
+          cd android
           chmod +x gradlew
           ./gradlew assembleDebug bundleRelease
 
