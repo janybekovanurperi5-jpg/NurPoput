@@ -1,0 +1,2763 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#087f5b" />
+    <meta
+      name="description"
+      content="NurPoput — поиск попутчиков, поездки по Кыргызстану и отправка посылок."
+    />
+    <meta name="google-site-verification" content="BPMSRg2RDhSEuAykuu0m6Jr7ENwvC58Sxxu9X6LpdR8" />
+    <title>NurPoput — вместе выгоднее</title>
+    <link rel="stylesheet" href="style.css?v=20261201_0047" />
+    <!-- Leaflet Interactive Map Engine -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- 2GIS MapGL API -->
+    <script src="https://mapgl.2gis.com/api/js/v1"></script>
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon-192.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180x180.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="512x512" href="/icon-512.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="NurPoput" />
+  </head>
+  <body>
+
+    <!-- ЭКРАН ЗАГРУЗКИ ПРИЛОЖЕНИЯ (SPLASH SCREEN) -->
+    <div id="appSplashScreen" class="app-splash-screen">
+      <div class="splash-inner">
+        <div class="splash-logo-box">
+          <svg class="splash-logo-svg" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <rect width="48" height="48" rx="13" fill="#0a8f66" />
+            <path d="M1 44 L16 12 L31 44 Z" fill="#054b37" />
+            <path d="M16 12 L18.8 17.4 L13.2 17.4 Z" fill="#ffffff" />
+            <path d="M19 44 L35 17 L48 44 Z" fill="#0fa87a" />
+            <path d="M35 17 L37.5 21.6 L32.5 21.6 Z" fill="#ffffff" />
+            <path
+              d="M6 44 C 15 40.5, 17 34, 24 34 C 31 34, 33 40.5, 42 44"
+              fill="none"
+              stroke="#ffffff"
+              stroke-width="3.4"
+              stroke-linecap="round"
+            />
+            <text
+              x="24"
+              y="12.5"
+              text-anchor="middle"
+              font-family="Arial, Helvetica, sans-serif"
+              font-size="12"
+              font-weight="800"
+              letter-spacing="0.5"
+              fill="#ffffff"
+            >
+              NP
+            </text>
+          </svg>
+        </div>
+        <div class="splash-brand">Nur<span class="logo-green">Poput</span></div>
+        <div class="splash-tagline" id="splashTagline">Вместе выгоднее · Кыргызстан 🇰🇬</div>
+        <div class="splash-loader"></div>
+      </div>
+    </div>
+
+    <header class="header">
+      <a href="#" class="logo" data-page="home">
+        <svg class="logo-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <rect width="48" height="48" rx="13" fill="#0a8f66" />
+          <path d="M1 44 L16 12 L31 44 Z" fill="#054b37" />
+          <path d="M16 12 L18.8 17.4 L13.2 17.4 Z" fill="#ffffff" />
+          <path d="M19 44 L35 17 L48 44 Z" fill="#0fa87a" />
+          <path d="M35 17 L37.5 21.6 L32.5 21.6 Z" fill="#ffffff" />
+          <path
+            d="M6 44 C 15 40.5, 17 34, 24 34 C 31 34, 33 40.5, 42 44"
+            fill="none"
+            stroke="#ffffff"
+            stroke-width="3.4"
+            stroke-linecap="round"
+          />
+          <text
+            x="24"
+            y="12.5"
+            text-anchor="middle"
+            font-family="Arial, Helvetica, sans-serif"
+            font-size="12"
+            font-weight="800"
+            letter-spacing="0.5"
+            fill="#ffffff"
+          >
+            NP
+          </text>
+        </svg>
+        <span>Nur<span class="logo-green">Poput</span></span>
+      </a>
+
+      <div class="lang-dropdown-wrapper" id="langDropdownWrapper" title="Тил тандоо / Выбор языка">
+        <button type="button" class="lang-current-trigger" id="currentLangBtn">
+          <span id="currentLangFlag">🇷🇺</span> <span id="currentLangCode">RU</span> <span style="font-size: 10px; margin-left: 2px;">▼</span>
+        </button>
+        <div class="lang-dropdown-menu" id="langDropdownMenu" style="display: none;">
+          <button type="button" class="lang-dropdown-item active" data-lang="ru">🇷🇺 Русский</button>
+          <button type="button" class="lang-dropdown-item" data-lang="kg">🇰🇬 Кыргызча</button>
+          <button type="button" class="lang-dropdown-item" data-lang="en">🇬🇧 English</button>
+          <button type="button" class="lang-dropdown-item" data-lang="zh">🇨🇳 中文</button>
+        </div>
+      </div>
+
+      <!-- 🔔 ИКОНКА УВЕДОМЛЕНИЙ СВЕРХУ -->
+      <button type="button" class="header-icon-btn" id="headerNotificationsBtn" title="Уведомления" onclick="showPage('myNotifications')">
+        <span>🔔</span>
+        <span id="headerNotificationBadge" class="notification-badge" style="display: none;">0</span>
+      </button>
+
+      <button id="menuButton" class="menu-button" aria-label="Открыть меню">
+        ☰
+      </button>
+
+      <nav id="navigation" class="navigation">
+        <button class="nav-link" data-page="home">Главная</button>
+        <button class="nav-link" data-page="rides">🚗 Водители</button>
+        <button class="nav-link" data-page="publish">🚗 Опубликовать поездку</button>
+        <button class="nav-link" data-page="parcels">Посылки</button>
+        <button class="nav-link" data-page="safety">Безопасность</button>
+        <button class="nav-link" id="navGisMapBtn" style="color: var(--green); font-weight: 700;">
+            🗺️ Карта дорог
+          </button>
+        <button
+          id="messagesButton"
+          class="nav-link"
+          data-page="messages"
+          hidden
+        >
+          💬 Сообщения
+          <span id="messageBadge" class="notification-badge" hidden>0</span>
+        </button>
+        <button
+          id="notificationsButton"
+          class="nav-link notifications-link"
+          data-page="profile"
+          hidden
+        >
+          🔔 Уведомления
+          <span id="notificationBadge" class="notification-badge" hidden
+            >0</span
+          >
+        </button>
+        <button
+          id="adminNavButton"
+          class="nav-link admin-nav-link"
+          data-page="admin"
+          style="color: #dc2626; font-weight: 700;"
+          hidden
+        >
+          🛡️ Админ-панель
+        </button>
+      </nav>
+
+      <button id="accountButton" class="account-button">Войти</button>
+    </header>
+
+    <main>
+      <!-- ГЛОБАЛЬНАЯ ПАНЕЛЬ АКТИВНОЙ ПОЕЗДКИ -->
+      <div id="activeTripGlobalBanner" style="display: none;"></div>
+      <!-- ГЛАВНАЯ -->
+      <section id="homePage" class="page active">
+        <div class="hero">
+          <div class="hero-content">
+            <span class="badge" id="heroBadge">🇰🇬 Создано для Кыргызстана</span>
+            <h1 id="heroTitle">Дорога становится<br /><span>ближе вместе</span></h1>
+            <p id="heroDesc">
+              Находи попутчиков, делись поездками и отправляй посылки между
+              городами Кыргызстана.
+            </p>
+
+            <div class="hero-buttons">
+              <button class="primary-button" data-page="rides" id="heroFindBtn" style="white-space: nowrap;">
+                🔍 Найти машину
+              </button>
+              <button class="secondary-button" data-page="publish" id="heroPublishBtn" style="white-space: nowrap;">
+                🚗 Опубликовать поездку
+              </button>
+              <button class="secondary-button" data-page="parcels" id="heroParcelBtn" style="white-space: nowrap;">
+                📦 Отправить посылку
+              </button>
+              <button
+              type="button"
+              class="secondary-button hero-map-btn"
+              id="heroMapBtn"
+              style="white-space: nowrap; border-color: var(--green); color: var(--green); font-weight: 700;"
+            >
+              🗺️ Интерактивная карта
+            </button>
+            </div>
+
+            <div class="hero-note">
+              <span>✓ Удобный поиск</span>
+              <span>✓ Цены в сомах</span>
+              <span>✓ Поездки по Кыргызстану</span>
+            </div>
+          </div>
+
+          
+        </div>
+
+        <!-- БЫСТРЫЙ ПОИСК МАРШРУТОВ ПРЯМО НА ГЛАВНОЙ СТРАНИЦЕ -->
+        <div class="home-search-card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
+            <h2 id="homeSearchHeading" style="margin: 0; font-size: 20px;">🔍 Найти подходящую машину</h2>
+            <span style="font-size: 13px; color: var(--green); font-weight: 700; background: #ecfdf5; padding: 4px 10px; border-radius: 8px; border: 1px solid #a7f3d0;">
+              ✓ Пассажирам бесплатно
+            </span>
+          </div>
+
+          <!-- КАТЕГОРИИ ПОЕЗДОК НА ГЛАВНОЙ СТРАНИЦЕ -->
+          <div class="trip-categories-bar">
+            <button type="button" class="category-pill-btn active" id="catBtnAll" onclick="setCategoryFilter('all')">
+              🚗 Водители (поездки)
+            </button>
+            <button type="button" class="category-pill-btn" id="catBtnPassengers" onclick="showPage('passengers')" style="font-weight: 700; color: #047857; background: #ecfdf5; border-color: #a7f3d0;">
+              🙋 Пассажиры (ищут машину)
+            </button>
+            <button type="button" class="category-pill-btn category-women-btn" id="catBtnWomen" onclick="setCategoryFilter('women')">
+              🌸 Женские поездки (Айымдар үчүн)
+            </button>
+            <button type="button" class="category-pill-btn" id="catBtnParcels" onclick="showPage('parcels')">
+              📦 Передать посылку
+            </button>
+          </div>
+
+          <form id="homeSearchForm" class="home-search-grid" style="grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));">
+            <div>
+              <label for="homeSearchFrom" id="lblHomeFrom">📍 Откуда</label>
+              <select id="homeSearchFrom" required></select>
+            </div>
+            <div>
+              <label for="homeSearchTo" id="lblHomeTo">🏁 Куда</label>
+              <select id="homeSearchTo" required></select>
+            </div>
+            <div>
+              <label for="homeSearchDate" id="lblHomeDate">📅 Дата поездки</label>
+              <input id="homeSearchDate" type="date" />
+            </div>
+            <div>
+              <label for="homeSearchTime" id="lblHomeTime">⏰ Время</label>
+              <input id="homeSearchTime" type="time" title="Желаемое время отправления" />
+            </div>
+            <div>
+              <label for="homeSearchPassengers" id="lblHomePassengers">💺 Мест</label>
+              <select id="homeSearchPassengers">
+                <option value="1">1 место</option>
+                <option value="2">2 места</option>
+                <option value="3">3 места</option>
+                <option value="4">4 места</option>
+                <option value="5">5 мест</option>
+                <option value="6">6 мест</option>
+                <option value="7">7 мест</option>
+                <option value="8">8 мест</option>
+              </select>
+            </div>
+            <div style="display: flex; gap: 8px; align-self: flex-end;">
+              <button type="submit" class="primary-button" id="btnHomeSearch" style="min-height: 46px; white-space: nowrap; flex: 1;">
+                Найти
+              </button>
+              <button type="button" class="secondary-button" id="btnHomeReset" style="min-height: 46px; white-space: nowrap;" title="Сбросить фильтр и показать все">
+                Все
+              </button>
+            </div>
+                        <div class="home-women-filter-wrap">
+              <label class="home-women-filter-box" for="homeSearchWomenOnly">
+                <input type="checkbox" id="homeSearchWomenOnly" class="home-women-filter-checkbox" />
+                <div class="home-women-filter-info">
+                  <div class="home-women-filter-header">
+                    <span class="home-women-filter-title">🌸 Только женские поездки</span>
+                    <span class="home-women-filter-badge">Айымдар үчүн</span>
+                  </div>
+                  <span class="home-women-filter-note">Водитель и пассажиры — только женщины</span>
+                </div>
+              </label>
+            </div></form>
+        </div>
+
+        
+        <!-- ВЫГОДНЫЕ ПОЕЗДКИ С 🚀 -->
+        <div id="homeVipSection" class="home-vip-container" style="display: none; max-width: 1060px; margin: 0 auto 30px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 22px;">🚀</span>
+              <h2 style="margin: 0; font-size: 20px; color: #b45309;" id="homeVipHeading">Выгодные поездки</h2>
+              <span style="background: #fef3c7; color: #b45309; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 6px; border: 1px solid #fde68a;">В топе</span>
+            </div>
+            <button class="text-button" data-page="rides" style="font-weight: 700;">Все поездки →</button>
+          </div>
+          <div id="homeVipList" class="cards-stream" style="margin-bottom: 0;"></div>
+        </div>
+
+        <!-- ПЕРЕКЛЮЧАТЕЛЬ: ДОСТУПНЫЕ ПОЕЗДКИ И ЗАКАЗЫ НА ПОСЫЛКИ -->
+        <div class="home-tabs" style="display: flex; gap: 8px; margin-bottom: 16px;">
+          <button type="button" class="home-tab-btn active" id="tabHomeRides" data-home-tab="rides" style="flex: 1; text-align: center; white-space: nowrap;">
+            🚗 Водители (<span id="homeRidesCount">0</span>)
+          </button>
+          <button type="button" class="home-tab-btn" id="tabHomePassengers" data-home-tab="passengers" style="flex: 1; text-align: center; white-space: nowrap;">
+            🙋 Пассажиры (<span id="homePassengersCount">0</span>)
+          </button>
+          <button type="button" class="home-tab-btn" id="tabHomeParcels" data-home-tab="parcels" style="flex: 1; text-align: center; white-space: nowrap;">
+            📦 Посылки (<span id="homeParcelsCount">0</span>)
+          </button>
+        </div>
+
+        <!-- СПИСОК ДОСТУПНЫХ ПОЕЗДОК -->
+        <div id="homeRidesSection">
+          <div id="homeRidesList" class="cards-stream">
+            <!-- Динамические карточки поездок -->
+          </div>
+        </div>
+
+        <!-- СПИСОК ЗАКАЗОВ НА ДОСТАВКУ ПОСЫЛОК -->
+        
+        <!-- СПИСОК ЗАЯВОК ПАССАЖИРОВ (ИЩУТ МАШИНУ) НА ГЛАВНОЙ -->
+        <div id="homePassengersSection" style="display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
+            <p style="margin: 0; font-size: 14px; color: #475569; font-weight: 700;">Пассажиры, которые опубликовали заявку «Ищу машину»:</p>
+            <button type="button" class="primary-button small" onclick="window.openPublishPassengerModal()" style="font-weight: 700; background: #059669; padding: 7px 16px;">
+              + Ищу машину (опубликовать)
+            </button>
+          </div>
+          <div id="homePassengersList" class="cards-stream">
+            <!-- Динамические карточки заявок пассажиров -->
+          </div>
+        </div>
+
+        <div id="homeParcelsSection" style="display: none;">
+          <div id="homeParcelsList" class="cards-stream">
+            <!-- Динамические карточки посылок -->
+          </div>
+        </div>
+
+        <div class="section-heading">
+          <span class="eyebrow">ВОЗМОЖНОСТИ</span>
+          <h2>Куда ты направляешься?</h2>
+          <p>Выбери, что хочешь сделать сегодня.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <div class="feature-icon green">🔎</div>
+            <h3>Найти машину</h3>
+            <p>Выбирай подходящие поездки, проверенных водителей и бронируй удобные места.</p>
+            <button class="text-button" data-page="find">Найти машину →</button>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon blue">🚗</div>
+            <h3>Опубликовать поездку</h3>
+            <p>Укажи марку, модель, цвет, гос. номер авто и цену. VIP-поездки находят клиентов быстрее.</p>
+            <button class="text-button" data-page="publish">
+              Опубликовать поездку →
+            </button>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon orange">📦</div>
+            <h3>Отправить посылку</h3>
+            <p>Найди подходящий маршрут для отправки вещей.</p>
+            <button class="text-button" data-page="parcels">Подробнее →</button>
+          </article>
+          <article class="feature-card">
+            <div class="feature-icon purple">🛡️</div>
+            <h3>Безопасность</h3>
+            <p>Узнай, как безопаснее пользоваться сервисом.</p>
+            <button class="text-button" data-page="safety">Правила →</button>
+          </article>
+        </div>
+      </section>
+
+      <!-- ВХОД И РЕГИСТРАЦИЯ -->
+      <section id="authPage" class="page">
+        <div class="auth-container">
+          <div class="auth-intro">
+            <span class="badge">Добро пожаловать</span>
+            <h1>Твои поездки<br /><span>начинаются здесь</span></h1>
+            <p>
+              Создай аккаунт NurPoput, чтобы пользоваться возможностями сервиса.
+            </p>
+          </div>
+
+          <div class="auth-card">
+            <div class="auth-tabs">
+              <button class="auth-tab active" data-auth-tab="login">
+                Войти
+              </button>
+              <button class="auth-tab" data-auth-tab="register">
+                Регистрация
+              </button>
+            </div>
+
+            <form id="authForm">
+              <label for="authName" id="nameLabel" class="hidden">Имя</label>
+              <input
+                id="authName"
+                type="text"
+                placeholder="Твоё имя"
+                autocomplete="name"
+                class="hidden"
+              />
+
+              <label for="authPhone" id="phoneLabel" class="hidden">Номер телефона</label>
+              <input
+                id="authPhone"
+                type="tel"
+                placeholder="+996 555 12 34 56"
+                autocomplete="tel"
+                maxlength="25"
+                class="hidden"
+              />
+
+              <label for="authGender" id="genderLabel" class="hidden">Пол (для женских поездок)</label>
+              <select id="authGender" class="hidden" style="width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px; background: white; font-size: 14px;">
+                <option value="">Укажите пол (необязательно)</option>
+                <option value="female">👩 Женский (Аял / Айым)</option>
+                <option value="male">👨 Мужской (Эркек)</option>
+              </select>
+
+              <label for="authEmail" id="emailLabel">Электронная почта или телефон</label>
+              <input
+                id="authEmail"
+                type="text"
+                placeholder="example@mail.com или +996..."
+                autocomplete="username"
+                required
+              />
+
+              
+              <!-- ПЕРЕКЛЮЧАТЕЛЬ: Я ВОДИТЕЛЬ (ДЛЯ РЕГИСТРАЦИИ ВОДИТЕЛЬСКИХ ДАННЫХ) -->
+              <div id="authDriverToggleBlock" class="hidden" style="margin-bottom: 12px;">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13.5px; font-weight: 600; color: #166534;">
+                  <input type="checkbox" id="authIsDriverCheckbox" style="width: 18px; height: 18px; accent-color: #059669;" />
+                  <span>🚗 Я водитель (указать водительские данные)</span>
+                </label>
+              </div>
+
+              <div id="authDriverFields" class="hidden" style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 12px; margin-bottom: 14px;">
+                <div style="margin-bottom: 8px;">
+                  <label for="authDriverLicense" style="font-size: 12px; font-weight: 600; color: #166534; display: block; margin-bottom: 2px;">Номер водительского удостоверения</label>
+                  <input id="authDriverLicense" type="text" placeholder="Например: 01АВ 123456" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1;" />
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+                  <div>
+                    <label for="authDriverCat" style="font-size: 12px; font-weight: 600; color: #166534; display: block; margin-bottom: 2px;">Категория ВУ</label>
+                    <select id="authDriverCat" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1; background: white;">
+                      <option value="B">B (Легковые)</option>
+                      <option value="BC">B, C</option>
+                      <option value="D">D (Микроавтобусы)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="authDriverExp" style="font-size: 12px; font-weight: 600; color: #166534; display: block; margin-bottom: 2px;">Стаж (лет)</label>
+                    <input id="authDriverExp" type="number" min="0" placeholder="5" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1;" />
+                  </div>
+                </div>
+                <div style="margin-bottom: 8px;">
+                  <label for="authCarDoc" style="font-size: 12px; font-weight: 600; color: #166534; display: block; margin-bottom: 2px;">Техпаспорт автомобиля</label>
+                  <input id="authCarDoc" type="text" placeholder="Серия и номер техпаспорта" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1;" />
+                </div>
+                <div>
+                  <label for="authAccidents" style="font-size: 12px; font-weight: 600; color: #166534; display: block; margin-bottom: 2px;">Сведения о ДТП за 3–5 лет</label>
+                  <select id="authAccidents" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1; background: white;">
+                    <option value="none">✓ Без ДТП за последние 5 лет</option>
+                    <option value="minor">Было мелкое ДТП без пострадавших</option>
+                  </select>
+                </div>
+              </div>
+  
+<label for="authPassword">Пароль</label>
+              <input
+                id="authPassword"
+                type="password"
+                placeholder="Не менее 6 символов"
+                autocomplete="current-password"
+                minlength="6"
+                required
+              />
+
+              <p id="authMessage" class="form-message" role="status"></p>
+
+              <button
+                id="authSubmit"
+                type="submit"
+                class="primary-button full-width"
+              >
+                Войти
+              </button>
+            </form>
+
+            <p class="auth-forgot">
+              Забыли пароль?
+              <button id="forgotLink" type="button" class="text-button">
+                Восстановить доступ
+              </button>
+            </p>
+
+            <p class="auth-disclaimer">
+              Регистрируясь, ты соглашаешься с правилами безопасности сервиса.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ВОССТАНОВЛЕНИЕ ПАРОЛЯ -->
+      <section id="forgotPage" class="page">
+        <div class="page-heading">
+          <span class="eyebrow">ВОССТАНОВЛЕНИЕ ДОСТУПА</span>
+          <h1>Забыли пароль?</h1>
+          <p>Введи почту и номер телефона своего аккаунта, чтобы задать новый пароль.</p>
+        </div>
+
+        <form id="forgotForm" class="form-card">
+          <div class="form-group" id="forgotEmailGroup">
+            <label for="forgotEmail">Электронная почта</label>
+            <input
+              id="forgotEmail"
+              type="email"
+              placeholder="example@mail.com"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="form-group" id="forgotPhoneGroup">
+            <label for="forgotPhone">Номер телефона</label>
+            <input
+              id="forgotPhone"
+              type="tel"
+              placeholder="+996 555 12 34 56"
+              maxlength="25"
+              required
+            />
+          </div>
+
+          <div class="form-grid hidden" id="forgotCodeFields">
+            <div class="form-group">
+              <label for="forgotCode">Код (6 цифр)</label>
+              <input
+                id="forgotCode"
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                placeholder="6 цифр"
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="forgotPassword">Новый пароль</label>
+              <input
+                id="forgotPassword"
+                type="password"
+                minlength="6"
+                placeholder="Не менее 6 символов"
+                autocomplete="new-password"
+              />
+            </div>
+          </div>
+
+          <p id="forgotMessage" class="form-message" role="status"></p>
+
+          <button id="forgotSubmit" type="submit" class="primary-button">
+            Получить код
+          </button>
+          <button type="button" class="secondary-button full-width" data-page="auth">
+            Вернуться ко входу
+          </button>
+        </form>
+      </section>
+
+      <!-- РАЗДЕЛ ПОЕЗДКИ (ПОИСК, ПУБЛИКАЦИЯ, ПОСЫЛКИ) -->
+      <section id="ridesPage" class="page">
+        <!-- ТРИ ВЕРХНИЕ ПОДВКЛАДКИ РАЗДЕЛА: РОВНО 3, ВСЕ ПОЛНОСТЬЮ ВИДНЫ -->
+        <div class="rides-subtabs-nav" style="display: flex; gap: 6px; margin-bottom: 16px; width: 100%;">
+          <button type="button" class="rides-subtab-btn active" data-rides-tab="find" id="rtabFind" style="flex: 1; padding: 10px 4px; font-size: 13px; font-weight: 700; text-align: center; white-space: nowrap;">
+            🔍 Найти поездку
+          </button>
+          <button type="button" class="rides-subtab-btn" data-rides-tab="publish" id="rtabPublish" style="flex: 1; padding: 10px 4px; font-size: 13px; font-weight: 700; text-align: center; white-space: nowrap;">
+            🚗 Опубликовать поездку
+          </button>
+          <button type="button" class="rides-subtab-btn" data-rides-tab="passengers" id="rtabPassengers" style="flex: 1; padding: 10px 4px; font-size: 13px; font-weight: 700; text-align: center; white-space: nowrap;">
+            🙋 Пассажиры с заявками
+          </button>
+        </div>
+
+        <!-- 1. ВКЛАДКА: НАЙТИ ПОЕЗДКУ (ВОДИТЕЛИ) -->
+        <div id="ridesTabFindView">
+          <div class="page-heading">
+            <span class="eyebrow">ПРЕДЛОЖЕНИЯ ОТ ВОДИТЕЛЕЙ</span>
+            <h1>🚗 Водители</h1>
+            <p>Выбери проверенного водителя с машиной по реальным автодорогам Кыргызстана или открой интерактивную карту 2ГИС.</p>
+          </div>
+
+          <form id="searchRideForm" class="form-card">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="searchFrom">Откуда</label>
+                <select id="searchFrom" required>
+                  <option value="">Выбери город</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="searchTo">Куда</label>
+                <select id="searchTo" required>
+                  <option value="">Выбери город</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="searchDate">Дата поездки</label>
+                <input id="searchDate" type="date" required />
+              </div>
+
+              <div class="form-group">
+                <label for="searchTime">Желаемое время</label>
+                <input id="searchTime" type="time" title="Время отправления (необязательно)" />
+              </div>
+
+              <div class="form-group">
+                <label for="searchPassengers">Сколько мест нужно</label>
+                <select id="searchPassengers">
+                  <option value="1">1 место</option>
+                  <option value="2">2 места</option>
+                  <option value="3">3 места</option>
+                  <option value="4">4 места</option>
+                  <option value="5">5 мест</option>
+                  <option value="6">6 мест</option>
+                  <option value="7">7 мест</option>
+                  <option value="8">8 мест</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="searchCarClass">Класс авто</label>
+                <select id="searchCarClass">
+                  <option value="">Любой класс</option>
+                  <option value="economy">Эконом (Fit, Stepwgn, Corolla)</option>
+                  <option value="comfort">Комфорт (Camry, Sonata, K5)</option>
+                  <option value="business">Бизнес / Премиум</option>
+                  <option value="suv">Кроссовер / Внедорожник 4x4</option>
+                  <option value="minivan">Минивэн (7-8 мест)</option>
+                </select>
+              </div>
+
+              <div class="form-group form-actions">
+                <button type="submit" class="primary-button" id="btnSearchRidesSubmit">
+                  🔍 Найти поездку
+                </button>
+              </div>
+            </div>
+
+            <div style="margin-top: 10px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+              <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13.5px; font-weight: 600; color: #be185d;">
+                <input type="checkbox" id="searchWomenOnly" style="accent-color: #ec4899; width: 17px; height: 17px;" />
+                <span>🌸 Женские поездки (водитель и пассажиры — женщины)</span>
+              </label>
+
+              <button type="button" class="secondary-button small" id="btnResetSearchRides" style="font-size: 12px; padding: 4px 10px;">
+                Сбросить фильтры
+              </button>
+            </div>
+          </form>
+
+          <!-- КНОПКА ОТКРЫТИЯ КАРТЫ 2ГИС -->
+          <div style="margin: 16px 0;">
+            <button type="button" id="btnOpenMapFromRides" class="primary-button" style="width: 100%; padding: 12px; background: linear-gradient(135deg, #059669, #0d9488); font-weight: 800; font-size: 15px; border-radius: 12px; box-shadow: 0 4px 14px rgba(5, 150, 105, 0.25);">
+              🗺️ Открыть интерактивную карту 2ГИС дорог Кыргызстана
+            </button>
+          </div>
+
+          <!-- РЕЗУЛЬТАТЫ ПОИСКА ВОДИТЕЛЕЙ -->
+          <div id="rideResults" class="cards-stream">
+            <!-- Динамические карточки поездок -->
+          </div>
+        </div>
+
+        <!-- 2. ВКЛАДКА: ОПУБЛИКОВАТЬ ПОЕЗДКУ -->
+        <div id="ridesTabPublishView" style="display: none;">
+          <div class="page-heading">
+            <span class="eyebrow">ДЛЯ ВОДИТЕЛЕЙ</span>
+            <h1>🚗 Опубликовать поездку</h1>
+            <p>Укажи марку, модель, дату и цену. Первые 3 публикации бесплатные, затем 50 сом!</p>
+          </div>
+          <div id="ridesInlinePublishContainer">
+            <!-- Сюда подключается форма публикации -->
+          </div>
+        </div>
+
+        <!-- 3. ВКЛАДКА: ПАССАЖИРЫ С ЗАЯВКАМИ -->
+        <div id="ridesTabPassengersView" style="display: none;">
+          <div class="page-heading">
+            <span class="eyebrow">ИЩУТ МАШИНУ</span>
+            <h1>🙋 Пассажиры с заявками</h1>
+            <p>Пассажиры, которые опубликовали заявку «Ищу машину». Водители могут просматривать заявки и брать попутчиков!</p>
+          </div>
+
+          <div style="display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap;">
+            <button type="button" class="primary-button" onclick="window.openPublishPassengerModal()" style="padding: 10px 18px; font-size: 14px; font-weight: 800; background: #059669;">
+              + Ищу машину (опубликовать заявку)
+            </button>
+            <button type="button" class="secondary-button" id="btnMyPassengerRequestsInTab" onclick="window.loadPassengersPage(true)" style="padding: 10px 14px; font-size: 13.5px; font-weight: 600;">
+              👤 Мои заявки
+            </button>
+            <button type="button" class="secondary-button" id="btnAllPassengerRequestsInTab" onclick="window.loadPassengersPage(false)" style="padding: 10px 14px; font-size: 13.5px; font-weight: 600; display: none;">
+              📋 Все заявки
+            </button>
+          </div>
+
+          <!-- ФОРМА БЫСТРОГО ПОИСКА ЗАЯВОК ПАССАЖИРОВ -->
+          <div class="form-card" style="margin-bottom: 20px;">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="searchPassengerFrom">Откуда</label>
+                <select id="searchPassengerFrom">
+                  <option value="">Все города</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="searchPassengerTo">Куда</label>
+                <select id="searchPassengerTo">
+                  <option value="">Все города</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="searchPassengerDate">Дата поездки</label>
+                <input id="searchPassengerDate" type="date" />
+              </div>
+              <div class="form-group" style="align-self: flex-end;">
+                <button type="button" id="btnSearchPassengers" class="primary-button" style="width: 100%;">
+                  🔍 Найти заявки
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- СПИСОК КАРТОЧЕК ЗАЯВОК ПАССАЖИРОВ -->
+          <div id="passengerRequestsList" class="cards-grid">
+            <!-- Динамические карточки заявок пассажиров -->
+          </div>
+        </div>
+      </section>
+
+      <section id="publishPage" class="page">
+        <div class="page-heading">
+          <span class="eyebrow">ДЛЯ ВОДИТЕЛЕЙ</span>
+          <h1>🚗 Опубликуй поездку</h1>
+          <p>Укажи марку, модель, цвет, гос. номер авто и цену. Публикация бесплатна, а VIP поднимет поездку в топ!</p>
+        </div>
+
+        <form id="publishRideForm" class="form-card">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="publishFrom">Откуда</label>
+              <select id="publishFrom" required>
+                <option value="">Выбери город</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="publishTo">Куда</label>
+              <select id="publishTo" required>
+                <option value="">Выбери город</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="publishDate">Дата отправления</label>
+              <input id="publishDate" type="date" required />
+            </div>
+
+            <div class="form-group">
+              <label for="publishTime">Время</label>
+              <input id="publishTime" type="time" required />
+            </div>
+
+            <div class="form-group">
+              <label for="publishSeats">Свободные места</label>
+              <select id="publishSeats" required>
+                <option value="1">1 место</option>
+                <option value="2">2 места</option>
+                <option value="3">3 места</option>
+                <option value="4" selected>4 места</option>
+                <option value="5">5 мест</option>
+                <option value="6">6 мест</option>
+                <option value="7">7 мест</option>
+                <option value="8">8 мест (Минивэн)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="publishPrice">Цена за пассажира (сом)</label>
+              <input
+                id="publishPrice"
+                type="number"
+                min="1"
+                max="100000"
+                placeholder="Например, 1000"
+                required
+              />
+            </div>
+            <div class="form-group" style="grid-column: 1 / -1; margin-top: -6px;">
+              <label style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; font-weight: 600; color: #1e293b; user-select: none;">
+                <input type="checkbox" id="publishIsNegotiable" style="width: 18px; height: 18px; accent-color: var(--green);" />
+                <span>🤝 Договорная цена (пассажиры звонят или пишут вам для согласования)</span>
+              </label>
+            </div>
+
+            
+
+            <!-- МАРКА АВТОМОБИЛЯ -->
+            <div class="form-group">
+              <label for="publishCarBrand">Марка автомобиля</label>
+              <select id="publishCarBrand" required>
+                <option value="Toyota" selected>Toyota</option>
+                <option value="Honda">Honda</option>
+                <option value="Mercedes-Benz">Mercedes-Benz</option>
+                <option value="Hyundai">Hyundai</option>
+                <option value="Kia">Kia</option>
+                <option value="Lexus">Lexus</option>
+                <option value="BMW">BMW</option>
+                <option value="Volkswagen">Volkswagen</option>
+                <option value="Daewoo">Daewoo</option>
+                <option value="Chevrolet">Chevrolet</option>
+                <option value="Nissan">Nissan</option>
+                <option value="Audi">Audi</option>
+                <option value="Subaru">Subaru</option>
+                <option value="Другая">Другая марка</option>
+              </select>
+            </div>
+
+            <!-- МОДЕЛЬ АВТОМОБИЛЯ -->
+            <div class="form-group">
+              <label for="publishCarModel">Модель автомобиля</label>
+              <input
+                id="publishCarModel"
+                type="text"
+                maxlength="60"
+                placeholder="Например, Camry 70 / Fit / Stepwgn"
+                required
+              />
+            </div>
+
+            <!-- ЦВЕТ АВТОМОБИЛЯ -->
+            <div class="form-group">
+              <label for="publishCarColor">Цвет автомобиля</label>
+              <select id="publishCarColor" required>
+                <option value="Белый" selected>⚪ Белый</option>
+                <option value="Черный">⚫ Черный</option>
+                <option value="Серебристый">🔘 Серебристый</option>
+                <option value="Серый">🩶 Серый</option>
+                <option value="Мокрый асфальт">🌚 Мокрый асфальт</option>
+                <option value="Синий">🔵 Синий</option>
+                <option value="Красный">🔴 Красный</option>
+                <option value="Золотистый">🟡 Золотистый / Бежевый</option>
+                <option value="Зеленый">🟢 Зеленый</option>
+                <option value="Другой">🎨 Другой цвет</option>
+              </select>
+            </div>
+
+            <!-- ГОСУДАРСТВЕННЫЙ НОМЕР -->
+            <div class="form-group">
+              <label for="publishCarPlate">Гос. номер автомобиля</label>
+              <input
+                id="publishCarPlate"
+                type="text"
+                maxlength="20"
+                placeholder="Например, 01KG 777 ABC"
+                style="text-transform: uppercase;"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="publishPhone">Телефон для связи</label>
+              <input
+                id="publishPhone"
+                type="tel"
+                maxlength="25"
+                placeholder="+996 ..."
+                required
+              />
+            </div>
+          </div>
+
+          
+          <div class="form-group" style="grid-column: 1 / -1; margin-top: 4px; background: #fdf2f8; padding: 12px 14px; border-radius: 12px; border: 1.5px solid #f472b6;">
+            <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 14px; font-weight: 700; color: #9d174d; margin: 0;">
+              <input type="checkbox" id="publishIsWomenOnly" style="width: 20px; height: 20px; margin-top: 2px; accent-color: #ec4899;" />
+              <span>
+                🌸 Поездка «Только для женщин» (Айымдар үчүн)<br>
+                <small style="font-weight: 400; color: #be185d; font-size: 12px; display: block; margin-top: 3px; line-height: 1.4;">
+                  Для женщин-водителей. В салоне поедут только женщины-пассажиры. Ваша поездка получит значок 🌸 и будет доступна для бронирования только женщинам.
+                </small>
+              </span>
+            </label>
+          </div>
+<div class="form-group">
+            <label for="publishComment">Дополнительная информация</label>
+            <textarea
+              id="publishComment"
+              rows="3"
+              maxlength="500"
+              placeholder="Место встречи, кондиционер, багаж и другие условия"
+            ></textarea>
+          </div>
+
+          <!-- БЛОК VIP ПРИ ПУБЛИКАЦИИ -->
+          <div style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 12px; padding: 14px; margin-bottom: 16px;">
+            <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 14px; font-weight: 700; color: #92400e; margin: 0;">
+              <input type="checkbox" id="publishIsVip" style="width: 20px; height: 20px; margin-top: 2px;" />
+              <span>
+                👑 Сделать поездку VIP (+100 сом / 24ч)<br>
+                <small style="font-weight: 400; color: #78350f; font-size: 12px; display: block; margin-top: 3px; line-height: 1.4;">
+                  Ваша поездка поднимется на самое 1-е место в поиске с сияющим бейджем. Пассажиры заметят её первыми и забронируют быстрее! (Спишется с баланса водителя).
+                </small>
+              </span>
+            </label>
+          </div>
+
+          <div class="notice" style="background: #f0fdf4; border-color: #bbf7d0; color: #166534;">
+            🎁 <b>Бесплатная публикация:</b> Каждому водителю предоставляется <b>3 бесплатные публикации</b>! После 3 бесплатных публикаций каждая следующая стоит 50 сомов (или бесплатно при приглашении друзей через раздел «Пригласи друга»).
+          </div>
+
+          <button type="submit" class="primary-button" style="font-size: 16px;">
+            🚗 Опубликовать поездку
+          </button>
+          <p id="publishMessage" class="form-message" role="status"></p>
+        </form>
+      </section>
+
+      <!-- ПОСЫЛКИ -->
+      <section id="parcelsPage" class="page">
+        <div class="page-heading">
+          <span class="eyebrow">ОТПРАВКА ВЕЩЕЙ</span>
+          <h1>Посылки</h1>
+          <p>Найди посылку в дорогу или оформи заявку на отправку.</p>
+        </div>
+
+        <div class="auth-tabs parcel-tabs">
+          <button class="auth-tab active" data-parcel-tab="search">
+            🔎 Найти посылку
+          </button>
+          <button class="auth-tab" data-parcel-tab="publish">
+            📦 Оформить заявку
+          </button>
+        </div>
+
+        <div id="parcelSearchBlock">
+          <form id="parcelSearchForm" class="form-card">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="parcelSearchFrom">Откуда</label>
+                <select id="parcelSearchFrom">
+                  <option value="">Любой город</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="parcelSearchTo">Куда</label>
+                <select id="parcelSearchTo">
+                  <option value="">Любой город</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="parcelSearchDate">Дата</label>
+                <input id="parcelSearchDate" type="date" />
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-top: 6px;">
+              <button type="submit" class="primary-button" style="flex: 2;">
+                Найти посылки
+              </button>
+              <button type="button" id="btnResetSearchParcel" class="secondary-button" style="flex: 1;">
+                Показать все
+              </button>
+            </div>
+          </form>
+
+          <div id="parcelResults" class="results-container">
+            <div class="empty-state">
+              <span>📦</span>
+              <h3>Посылок пока не найдено</h3>
+              <p>
+                Выбери маршрут и дату или нажми «Найти посылки», чтобы
+                посмотреть все открытые заявки.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div id="parcelPublishBlock" class="hidden">
+          <form id="parcelForm" class="form-card">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="parcelFrom">Город отправления</label>
+                <select id="parcelFrom" required>
+                  <option value="">Выбери город</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="parcelTo">Город получения</label>
+                <select id="parcelTo" required>
+                  <option value="">Выбери город</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="senderName">Имя отправителя</label>
+                <input id="senderName" type="text" maxlength="100" required />
+              </div>
+
+              <div class="form-group">
+                <label for="senderPhone">Телефон отправителя</label>
+                <input id="senderPhone" type="tel" maxlength="25" required />
+              </div>
+
+              <div class="form-group">
+                <label for="recipientName">Имя получателя</label>
+                <input id="recipientName" type="text" maxlength="100" required />
+              </div>
+
+              <div class="form-group">
+                <label for="recipientPhone">Телефон получателя</label>
+                <input id="recipientPhone" type="tel" maxlength="25" required />
+              </div>
+
+              <div class="form-group">
+                <label for="parcelDate">Желаемая дата</label>
+                <input id="parcelDate" type="date" required />
+              </div>
+
+              <div class="form-group">
+                <label for="parcelSize">Размер посылки</label>
+                <select id="parcelSize" required>
+                  <option value="">Выбери размер</option>
+                  <option value="Маленькая">Маленькая</option>
+                  <option value="Средняя">Средняя</option>
+                  <option value="Большая">Большая</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="parcelDescription">Что находится внутри?</label>
+              <textarea
+                id="parcelDescription"
+                rows="3"
+                maxlength="500"
+                placeholder="Опиши содержимое посылки"
+                required
+              ></textarea>
+            </div>
+
+            <div class="notice">
+              Не отправляй запрещённые, опасные или незаконные предметы. До
+              передачи посылки согласуй условия и стоимость с перевозчиком.
+            </div>
+
+            <button type="submit" class="primary-button">Оформить заявку</button>
+            <p id="parcelMessage" class="form-message" role="status"></p>
+          </form>
+        </div>
+      </section>
+
+      <!-- БЕЗОПАСНОСТЬ -->
+      <section id="safetyPage" class="page">
+        <div class="page-heading">
+          <span class="eyebrow">ТВОЯ БЕЗОПАСНОСТЬ ВАЖНА</span>
+          <h1>Путешествуй безопаснее</h1>
+          <p>Несколько важных правил для пассажиров и водителей.</p>
+        </div>
+
+        <div class="safety-grid">
+          <article class="feature-card">
+            <div class="feature-icon green">🪪</div>
+            <h3>Проверяй информацию</h3>
+            <p>
+              Уточняй имя водителя, автомобиль, маршрут и место встречи заранее.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon blue">📍</div>
+            <h3>Делись маршрутом</h3>
+            <p>
+              Сообщи близкому человеку, куда едешь и когда ожидаешь прибыть.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon orange">💬</div>
+            <h3>Обсуждай условия</h3>
+            <p>
+              Заранее согласуй стоимость, остановки, багаж и время отправления.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon purple">🚨</div>
+            <h3>При опасности</h3>
+            <p>
+              Если чувствуешь угрозу, попроси остановиться в безопасном месте и
+              обратись в экстренные службы.
+            </p>
+          </article>
+        </div>
+
+        <div class="notice">
+          Статус проверки водителя подтверждается администратором сервиса.
+        </div>
+      </section>
+
+      <!-- СООБЩЕНИЯ -->
+      <section id="messagesPage" class="page">
+        <div class="page-heading">
+          <span class="eyebrow">ОБЩЕНИЕ С УЧАСТНИКАМИ</span>
+          <h1>Сообщения</h1>
+          <p>Чаты открываются после бронирования и видны только участникам.</p>
+        </div>
+
+        <div id="threadList" class="results-container"></div>
+
+        <div id="chatView" class="hidden">
+          <div class="form-card chat-card">
+            <div class="chat-head">
+              <button
+                id="chatBackButton"
+                class="secondary-button small"
+                type="button"
+              >
+                ← Назад
+              </button>
+              <div class="chat-head-info">
+                <strong id="chatTitle">—</strong>
+                <small id="chatSubtitle"></small>
+              </div>
+            </div>
+
+            <div id="chatMessages" class="chat-messages"></div>
+
+            <form id="chatForm" class="chat-form">
+              <input
+                id="chatInput"
+                type="text"
+                maxlength="2000"
+                placeholder="Напиши сообщение…"
+                autocomplete="off"
+                required
+              />
+              <button type="submit" class="primary-button">Отправить</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ЛИЧНЫЙ КАБИНЕТ (ГЛАВНЫЙ ЭКРАН ПРОФИЛЯ) -->
+      <section id="profilePage" class="page">
+        <!-- ВЕРХНЯЯ НАВИГАЦИЯ: СТРЕЛКА НАЗАД И ЗАГОЛОВОК ПО ЦЕНТРУ -->
+        <div class="screen-header-modern">
+          <button type="button" class="screen-back-btn" onclick="showPage('home')" title="Назад на главную">
+            ←
+          </button>
+          <h1 class="screen-header-title" id="profilePageTitle">Профиль</h1>
+          <div style="width: 36px;"></div>
+        </div>
+
+        <!-- ПЕРВЫЙ БОЛЬШОЙ БЛОК: АВАТАР С КНОПКОЙ РЕДАКТИРОВАНИЯ, ИМЯ, ТЕЛЕФОН, СТРЕЛКА -->
+        <div class="profile-hero-card" id="profileHeroBlock" onclick="showPage('personal')">
+          <div class="profile-avatar-relative">
+            <div class="profile-avatar-img-box" id="singleAvatarBox" title="Фото профиля">
+              <svg id="avatarSvgPlaceholder" class="avatar-svg-placeholder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+              <img id="avatarImage" class="avatar-img-view" alt="Фото профиля" style="display: none;" />
+            </div>
+            <!-- Маленькая кнопка редактирования на аватаре -->
+            <button type="button" id="avatarEditBadgeBtn" class="avatar-edit-badge" title="Загрузить/изменить фото">
+              ✏️
+            </button>
+            <input id="avatarInput" type="file" accept="image/png,image/jpeg,image/webp" style="display: none;" />
+          </div>
+
+          <div class="profile-hero-info" id="profileHeroInfo">
+            <h2 class="profile-hero-name" id="profileDisplayName">—</h2>
+            <p class="profile-hero-phone" id="profileDisplayPhone">—</p>
+            <div style="margin-top: 4px;">
+              <span id="profileRoleBadge" class="profile-role-pill">Пассажир</span>
+            </div>
+            <p id="avatarMessage" class="form-message" role="status" style="margin-top: 4px;"></p>
+          </div>
+
+          <div class="profile-hero-arrow">›</div>
+        </div>
+
+        <!-- КАРТОЧКА ВОДИТЕЛЯ: БЕСПЛАТНЫЕ ПОЕЗДКИ, VIP И РЕФЕРАЛЫ -->
+        <div class="driver-stats-banner" id="driverProfileStatsBox" style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <span style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #047857; letter-spacing: 0.5px;">🚗 Кабинет водителя</span>
+            <span class="badge" id="driverVipActiveBadge" style="background: #fef3c7; color: #b45309; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; display: none;">👑 VIP Активен</span>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; margin-bottom: 10px;">
+            <div style="background: #ffffff; border-radius: 8px; padding: 8px 4px; border: 1px solid #d1fae5;">
+              <div style="font-size: 18px; font-weight: 900; color: #047857;" id="statFreeRidesLeft">3</div>
+              <div style="font-size: 11px; color: #64748b; line-height: 1.2;">Бесплатных поездок</div>
+            </div>
+            <div style="background: #ffffff; border-radius: 8px; padding: 8px 4px; border: 1px solid #d1fae5;">
+              <div style="font-size: 18px; font-weight: 900; color: #0284c7;" id="statInvitedFriends">0</div>
+              <div style="font-size: 11px; color: #64748b; line-height: 1.2;">Приглашено друзей</div>
+            </div>
+            <div style="background: #ffffff; border-radius: 8px; padding: 8px 4px; border: 1px solid #d1fae5;">
+              <div style="font-size: 18px; font-weight: 900; color: #b45309;" id="statBonusRides">0</div>
+              <div style="font-size: 11px; color: #64748b; line-height: 1.2;">Бонусных поездок</div>
+            </div>
+          </div>
+
+          <div id="driverVipDetails" style="font-size: 12px; color: #475569; background: #fff; padding: 6px 10px; border-radius: 8px; border: 1px dashed #cbd5e1; margin-bottom: 10px; display: none;">
+            👑 <b>VIP-размещение:</b> активно до <span id="driverVipExpiresText" style="font-weight: 700; color: #b45309;">—</span>
+          </div>
+
+          <div style="display: flex; gap: 8px;">
+            <button type="button" id="btnOpenReferralModal" class="primary-button small" style="flex: 1; font-weight: 700; background: #047857; border-color: #047857; font-size: 12px; padding: 8px 6px;">
+              🎁 Пригласить друга (+1)
+            </button>
+            <button type="button" id="btnOpenAppReviewModal" class="secondary-button small" style="flex: 1; font-weight: 700; font-size: 12px; padding: 8px 6px;">
+              ⭐ Оценить сервис
+            </button>
+          </div>
+        </div>
+
+        <!-- ОТДЕЛЬНЫЙ БЛОК С ПУНКТАМИ МЕНЮ (КАЖДЫЙ ОТКРЫВАЕТ ОТДЕЛЬНЫЙ ЭКРАН) -->
+        <div class="profile-menu-card">
+          <!-- Личные данные -->
+          <div class="profile-menu-item" id="menuItemPersonal" onclick="showPage('personal')">
+            <span class="profile-menu-icon">👤</span>
+            <span class="profile-menu-title" id="lblMenuPersonal">Личные данные</span>
+            <span class="profile-menu-arrow">›</span>
+          </div>
+
+          <!-- Баланс: сумма отображается справа, при нажатии открывается отдельный экран мой баланс -->
+          <div class="profile-menu-item" id="menuItemBalance" onclick="showPage('balance')">
+            <span class="profile-menu-icon">💳</span>
+            <span class="profile-menu-title" id="lblMenuBalance">Баланс</span>
+            <span class="profile-menu-badge-val"><span id="profileBalanceValue">0</span> сом</span>
+            <span class="profile-menu-arrow">›</span>
+          </div>
+
+          <!-- Мои поездки -->
+          <div class="profile-menu-item" id="menuItemRides" onclick="showPage('myRides')">
+            <span class="profile-menu-icon">🚗</span>
+            <span class="profile-menu-title" id="lblMenuRides">Мои поездки</span>
+            <span class="profile-menu-badge-val" id="profileRidesCountBadge" style="color: #64748b; font-size: 13px;"></span>
+            <span class="profile-menu-arrow">›</span>
+          </div>
+
+          <!-- Мои посылки -->
+          <div class="profile-menu-item" id="menuItemParcels" onclick="showPage('myParcels')">
+            <span class="profile-menu-icon">📦</span>
+            <span class="profile-menu-title" id="lblMenuParcels">Мои посылки</span>
+            <span class="profile-menu-arrow">›</span>
+          </div>
+
+          <!-- Бронирования пассажира -->
+          <div class="profile-menu-item" id="menuItemPassenger" onclick="showPage('myBookings')">
+            <span class="profile-menu-icon">💺</span>
+            <span class="profile-menu-title" id="lblMenuPassenger">Мои бронирования</span>
+            <span class="profile-menu-arrow">›</span>
+          </div>
+
+          <!-- История операций -->
+          <div class="profile-menu-item" id="menuItemTransactions" onclick="showPage('myTransactions')">
+            <span class="profile-menu-icon">📜</span>
+            <span class="profile-menu-title" id="lblMenuTrans">История операций</span>
+            <span class="profile-menu-arrow">›</span>
+          </div>
+
+          <!-- Уведомления -->
+          <div class="profile-menu-item" id="menuItemNotifs" onclick="showPage('myNotifications')">
+            <span class="profile-menu-icon">🔔</span>
+            <span class="profile-menu-title" id="lblMenuNotifs">Уведомления</span>
+            <span class="profile-menu-arrow">›</span>
+          </div>
+
+          <!-- Настройки -->
+          <div class="profile-menu-item" id="menuItemSettings" onclick="showPage('mySettings')">
+            <span class="profile-menu-icon">⚙️</span>
+            <span class="profile-menu-title" id="lblMenuSettings">Настройки</span>
+            <span class="profile-menu-arrow">›</span>
+          </div>
+
+          <!-- Админ панель (видна только администратору) -->
+          <div class="profile-menu-item" id="profileAdminBanner" style="display: none;" onclick="showPage('admin')">
+            <span class="profile-menu-icon">👑</span>
+            <span class="profile-menu-title" style="color: #dc2626; font-weight: 700;">Панель администратора</span>
+            <span class="profile-menu-arrow" style="color: #dc2626;">›</span>
+          </div>
+        </div>
+
+        <div style="margin-top: 15px;">
+          <button id="logoutButton" class="secondary-button" style="width: 100%; border-color: #cbd5e1; font-weight: 600;">
+            Выйти из аккаунта
+          </button>
+        </div>
+      </section>
+
+      <!-- ОТДЕЛЬНЫЙ ЭКРАН 1: ЛИЧНЫЕ ДАННЫЕ -->
+      <section id="personalDataPage" class="page">
+        <div class="screen-header-modern">
+          <button type="button" class="screen-back-btn" onclick="showPage('profile')" title="Назад в профиль">
+            ←
+          </button>
+          <h1 class="screen-header-title">Личные данные</h1>
+          <div style="width: 36px;"></div>
+        </div>
+
+        <div class="card" style="padding: 22px; background: white; border-radius: 20px; border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0,0,0,0.04); margin-bottom: 20px;">
+          <div class="profile-data-list">
+            <div class="profile-data-item">
+              <span id="lblProfName">Имя:</span>
+              <strong id="profileName">—</strong>
+            </div>
+            <div class="profile-data-item">
+              <span id="lblProfEmail">Электронная почта:</span>
+              <strong id="profileEmail">—</strong>
+            </div>
+            <div class="profile-data-item">
+              <span id="lblProfPhone">Телефон:</span>
+              <strong id="profilePhone">—</strong>
+            </div>
+            <div class="profile-data-item">
+              <span id="lblProfGender">Пол:</span>
+              <strong id="profileGenderVal">Не указан</strong>
+            </div>
+            <div class="profile-data-item">
+              <span id="lblProfVerification">Проверка профиля:</span>
+              <span id="profileVerificationVal" class="verification-status-pill unverified">Не подтвержден</span>
+            </div>
+          </div>
+
+          <button type="button" id="btnToggleEditProfile" class="secondary-button" style="margin-top: 18px; width: 100%;">
+            ✏️ Редактировать данные или пароль
+          </button>
+
+          <!-- Форма изменения данных профиля -->
+          <form id="profileEditForm" style="display: none; margin-top: 15px; background: #f8faf9; padding: 18px; border-radius: 14px; border: 1px solid var(--border);">
+            <div style="margin-bottom: 10px;">
+              <label for="editProfileName" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;">Имя</label>
+              <input id="editProfileName" type="text" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1;" />
+            </div>
+
+            <div style="margin-bottom: 10px;">
+              <label for="editProfileEmail" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;">Электронная почта</label>
+              <input id="editProfileEmail" type="email" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1;" />
+            </div>
+
+            <div style="margin-bottom: 10px;">
+              <label for="editProfilePhone" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;">Номер телефона</label>
+              <input id="editProfilePhone" type="tel" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1;" />
+            </div>
+
+            <div style="margin-bottom: 10px;">
+              <label for="editProfileGender" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;" id="lblEditProfileGender">Пол</label>
+              <select id="editProfileGender" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: white; font-size: 14px;">
+                <option value="">Не указан</option>
+                <option value="female">👩 Женский (Аял / Айым)</option>
+                <option value="male">👨 Мужской (Эркек)</option>
+              </select>
+            </div>
+
+            <div style="margin-bottom: 12px;">
+              <label for="editProfilePassword" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;">Новый пароль (оставьте пустым, если не меняете)</label>
+              <input id="editProfilePassword" type="password" placeholder="Не менее 6 знаков" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1;" />
+            </div>
+
+            <p id="editProfileMessage" class="form-message" role="status" style="margin-bottom: 10px;"></p>
+
+            <div style="display: flex; gap: 10px;">
+              <button type="submit" class="primary-button" style="flex: 1;">Сохранить изменения</button>
+              <button type="button" id="btnCancelEditProfile" class="secondary-button" style="flex: 1;">Отмена</button>
+            </div>
+          </form>
+
+          <!-- БЛОК ВЕРИФИКАЦИИ И ЖЕНСКОГО ПРОФИЛЯ -->
+          <div class="card" style="margin-top: 18px; padding: 18px; background: #fff5f8; border: 1.5px solid #fbcfe8; border-radius: 16px;">
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+              <span style="font-size: 26px;">🛡️</span>
+              <div>
+                <strong style="color: #9d174d; font-size: 15px;">Проверка личности и женских поездок</strong>
+                <small style="display: block; color: #be185d; font-size: 12px;">Подтвердите женский профиль для публикации и бронирования безопасных поездок «Только для женщин»</small>
+              </div>
+            </div>
+            <div id="verificationStatusBlock">
+              <button type="button" class="primary-button" id="btnRequestVerifyWomen" style="background: linear-gradient(135deg, #ec4899 0%, #db2777 100%); border: none; font-size: 13.5px; width: 100%;">
+                🌸 Подтвердить женский профиль и личность
+              </button>
+            </div>
+          </div>
+
+          
+          <!-- БЛОК ВЕРИФИКАЦИИ ВОДИТЕЛЯ И АВТОМОБИЛЯ -->
+          <div id="driverVerificationBlock" class="card" style="margin-top: 18px; padding: 18px; background: #f0fdf4; border: 1.5px solid #bbf7d0; border-radius: 16px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 26px;">🪪</span>
+                <div>
+                  <strong style="color: #166534; font-size: 15px;">Проверка водителя и автомобиля</strong>
+                  <small style="display: block; color: #15803d; font-size: 12px;">Водительское удостоверение, категория, стаж и безопасность</small>
+                </div>
+              </div>
+              <span id="driverStatusBadge" class="verification-status-pill unverified">Не проверен</span>
+            </div>
+
+            <div style="font-size: 12px; color: #334155; line-height: 1.5; margin-bottom: 12px; background: white; padding: 10px 12px; border-radius: 10px; border: 1px solid #dcfce7;">
+              🔒 <b>Конфиденциальность:</b> ваши документы не показываются пассажирам. Пассажиры видят только подтверждённый бейдж <b>✓ Проверенный водитель</b>.
+            </div>
+
+            <button type="button" id="btnToggleDriverVerificationForm" class="secondary-button" style="width: 100%; font-weight: 700; color: #166534; border-color: #86efac; background: white;">
+              📋 Заполнить / изменить данные водителя
+            </button>
+
+            <form id="driverVerificationForm" style="display: none; margin-top: 14px; background: white; padding: 16px; border-radius: 12px; border: 1px solid #bbf7d0;">
+              <div style="margin-bottom: 10px;">
+                <label for="driverLicenseNum" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;">Номер водительского удостоверения</label>
+                <input id="driverLicenseNum" type="text" placeholder="Например: 01АВ 123456" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1;" />
+              </div>
+
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+                <div>
+                  <label for="driverLicenseCategory" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;">Категория ВУ</label>
+                  <select id="driverLicenseCategory" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: white;">
+                    <option value="B">Категория B (Легковые)</option>
+                    <option value="BC">Категория B, C</option>
+                    <option value="D">Категория D (Микроавтобусы)</option>
+                    <option value="all">Категории B, C, D</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="driverExperienceYears" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;">Стаж вождения (лет)</label>
+                  <input id="driverExperienceYears" type="number" min="0" max="60" placeholder="Например: 5" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1;" />
+                </div>
+              </div>
+
+              <div style="margin-bottom: 10px;">
+                <label for="driverLicenseExpiry" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;">Срок действия ВУ (до какого года/даты)</label>
+                <input id="driverLicenseExpiry" type="date" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1;" />
+              </div>
+
+              <div style="margin-bottom: 10px;">
+                <label for="carRegistrationDoc" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;">Документы автомобиля (Техпаспорт ТС)</label>
+                <input id="carRegistrationDoc" type="text" placeholder="Серия и номер техпаспорта" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1;" />
+              </div>
+
+              <div style="margin-bottom: 12px;">
+                <label for="driverAccidentsHistory" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;">Сведения о ДТП за последние 3–5 лет</label>
+                <select id="driverAccidentsHistory" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: white;">
+                  <option value="none">✓ Без ДТП за последние 5 лет</option>
+                  <option value="minor">Было мелкое ДТП без пострадавших</option>
+                  <option value="incident">Были страховые случаи</option>
+                </select>
+              </div>
+
+              <p id="driverVerificationMessage" class="form-message" style="margin-bottom: 10px;"></p>
+
+              <div style="display: flex; gap: 10px;">
+                <button type="submit" class="primary-button" style="flex: 1; background: #059669; border: none;">
+                  📤 Отправить на проверку
+                </button>
+                <button type="button" id="btnCancelDriverVerification" class="secondary-button" style="flex: 1;">
+                  Отмена
+                </button>
+              </div>
+            </form>
+          </div>
+  
+<button id="deleteMyAccountButton" type="button" class="secondary-button" style="margin-top: 15px; width: 100%; color: #dc2626; border-color: #fca5a5; background: #fff5f5; font-size: 13px;">
+            🗑️ Удалить мой аккаунт навсегда
+          </button>
+        </div>
+      </section>
+
+      <!-- ОТДЕЛЬНЫЙ ЭКРАН 2: МОЙ БАЛАНС -->
+      <section id="balancePage" class="page">
+        <div class="screen-header-modern">
+          <button type="button" class="screen-back-btn" onclick="showPage('profile')" title="Назад в профиль">
+            ←
+          </button>
+          <h1 class="screen-header-title">Мой баланс</h1>
+          <div style="width: 36px;"></div>
+        </div>
+
+        <!-- КАРТОЧКА ТЕКУЩИЙ БАЛАНС -->
+        <div class="balance-current-card">
+          <div class="balance-wallet-icon">👛</div>
+          <div class="balance-current-info">
+            <div class="balance-current-label">Текущий баланс</div>
+            <div class="balance-current-amount"><span id="balancePageCurrentVal">0</span> сом</div>
+          </div>
+        </div>
+
+        <!-- КАРТОЧКА ПОПОЛНЕНИЕ БАЛАНСА -->
+        <div class="balance-topup-card">
+          <h3 style="margin: 0 0 12px; font-size: 16px; font-weight: 700; color: #0f172a;">Пополнение баланса</h3>
+          <div style="margin-bottom: 14px;">
+            <label for="balancePageTopupInput" style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 6px;">Сумма пополнения (сом):</label>
+            <input id="balancePageTopupInput" type="number" min="10" max="100000" placeholder="Введите сумму в сомах" style="width: 100%; padding: 12px 14px; border-radius: 12px; border: 1.5px solid #cbd5e1; font-size: 16px; font-weight: 700; box-sizing: border-box;" />
+          </div>
+          <button type="button" id="btnDoBalanceTopup" class="primary-button" style="width: 100%; padding: 14px; font-size: 16px; font-weight: 700; border-radius: 12px;">
+            Пополнить
+          </button>
+
+          <!-- СПОСОБ ПОПОЛНЕНИЯ И НОМЕР БАНКА -->
+          <div id="bankDetailsBlock" class="bank-details-box" style="display: none;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 6px;">
+              <strong style="color: #0f172a; font-size: 15px;">🏦 Реквизиты для перевода:</strong>
+              <span style="font-size: 13px; font-weight: 700; color: var(--green); background: #e6f4ea; padding: 4px 8px; border-radius: 6px;">К оплате: <span id="bankTargetAmount">50</span> сом</span>
+            </div>
+
+            <!-- ВЫБОР БАНКА: MBANK ИЛИ О!ДЕНЬГИ -->
+            <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+              <button type="button" id="balanceSelectMBank" class="bank-choice-btn active" style="flex: 1; padding: 10px 8px; border-radius: 10px; border: 2px solid #0284c7; background: #f0f9ff; color: #0369a1; font-weight: 700; font-size: 13px; cursor: pointer;">
+                🏦 MBank (Эмбанк)
+              </button>
+              <button type="button" id="balanceSelectODengi" class="bank-choice-btn" style="flex: 1; padding: 10px 8px; border-radius: 10px; border: 2px solid #e2e8f0; background: #ffffff; color: #475569; font-weight: 700; font-size: 13px; cursor: pointer;">
+                📱 О!Деньги
+              </button>
+            </div>
+
+            <!-- КАРТОЧКА С ЕДИНЫМ НОМЕРОМ ДЛЯ ПЕРЕВОДА -->
+            <div style="background: white; padding: 12px 14px; border-radius: 12px; border: 1.5px solid #bbf7d0; margin-bottom: 12px;">
+              <div style="font-size: 12px; color: #64748b; margin-bottom: 2px; font-weight: 600;">Номер для перевода (MBank / О!Деньги):</div>
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                <div>
+                  <div style="font-size: 20px; font-weight: 800; color: #0f172a; letter-spacing: 0.5px;" id="bankPhoneNumber">0700 30 31 33</div>
+                  <div style="font-size: 12px; color: #64748b;">(0700 30 31 33)</div>
+                </div>
+                <button type="button" class="btn-copy-tag" id="btnCopyBankPhone" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; border-radius: 6px; padding: 6px 14px; font-size: 13px; font-weight: 700; cursor: pointer;">
+                  📋 Скопировать
+                </button>
+              </div>
+              <div id="balanceBankNotice" style="margin-top: 6px; font-size: 13px; color: #15803d; font-weight: 600;">
+                Получатель: <b>Нурпери Ж.</b>
+              </div>
+            </div>
+
+            <!-- КНОПКИ БЫСТРОГО ПЕРЕХОДА В БАНК -->
+            <div style="display: flex; gap: 8px; margin-bottom: 14px;">
+              <button type="button" id="btnBalanceLaunchMBank" class="bank-app-link" style="flex: 1; background: linear-gradient(135deg, #0284c7, #0369a1); color: white; border: none; text-align: center; padding: 10px 8px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;">
+                📲 Открыть MBank
+              </button>
+              <button type="button" id="btnBalanceLaunchODengi" class="bank-app-link" style="flex: 1; background: linear-gradient(135deg, #e11d48, #be123c); color: white; border: none; text-align: center; padding: 10px 8px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;">
+                📱 Открыть О!Деньги
+              </button>
+            </div>
+
+            <p style="font-size: 12px; color: #64748b; margin: 0 0 10px; line-height: 1.4;">
+              💡 Переведите сумму по номеру <b>0700 30 31 33</b> через <b>MBank</b> или <b>О!Деньги</b>. Затем укажите ваше имя или комментарий к переводу и нажмите «Я оплатил(а)»:
+            </p>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <input type="text" id="bankPaymentComment" placeholder="Имя отправителя / комментарий" style="flex: 1; min-width: 160px; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px;" />
+              <button type="button" id="btnConfirmBankPayment" class="primary-button" style="white-space: nowrap; padding: 10px 16px;">
+                ✓ Я оплатил(а)
+              </button>
+            </div>
+            <p id="bankTopupMessage" class="form-message" role="status" style="margin-top: 10px;"></p>
+          </div>
+        </div>
+
+        <!-- БЫСТРОЕ ПОПОЛНЕНИЕ (С МОЛНИЕЙ) -->
+        <div class="quick-topup-card">
+          <div class="quick-topup-header">
+            <span style="font-size: 20px;">⚡</span>
+            <span>Быстрее пополнения</span>
+          </div>
+          <div class="quick-topup-list">
+            <div class="quick-topup-item" onclick="window.selectQuickTopup(50)">
+              <span class="quick-topup-sum">50 сом</span>
+              <span class="quick-topup-arrow">›</span>
+            </div>
+            <div class="quick-topup-item" onclick="window.selectQuickTopup(100)">
+              <span class="quick-topup-sum">100 сом</span>
+              <span class="quick-topup-arrow">›</span>
+            </div>
+            <div class="quick-topup-item" onclick="window.selectQuickTopup(150)">
+              <span class="quick-topup-sum">150 сом</span>
+              <span class="quick-topup-arrow">›</span>
+            </div>
+            <div class="quick-topup-item" onclick="window.selectQuickTopup(200)">
+              <span class="quick-topup-sum">200 сом</span>
+              <span class="quick-topup-arrow">›</span>
+            </div>
+            <div class="quick-topup-item" onclick="window.selectQuickTopup(500)">
+              <span class="quick-topup-sum">500 сом</span>
+              <span class="quick-topup-arrow">›</span>
+            </div>
+            <div class="quick-topup-item" onclick="window.selectQuickTopup(1000)">
+              <span class="quick-topup-sum">1000 сом</span>
+              <span class="quick-topup-arrow">›</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ОТДЕЛЬНЫЙ ЭКРАН 3: МОИ ПОЕЗДКИ -->
+      <section id="myRidesPage" class="page">
+        <div class="screen-header-modern">
+          <button type="button" class="screen-back-btn" onclick="showPage('profile')" title="Назад в профиль">
+            ←
+          </button>
+          <h1 class="screen-header-title">Мои поездки</h1>
+          <div style="width: 36px;"></div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
+          <div style="display: flex; gap: 8px;">
+            <button type="button" id="btnDriverTabActive" class="secondary-button active" style="font-size: 13px; padding: 6px 14px;">
+              🚗 Активные (<span id="driverActiveCount">0</span>)
+            </button>
+            <button type="button" id="btnDriverTabArchive" class="secondary-button" style="font-size: 13px; padding: 6px 14px;">
+              📁 Архив (<span id="driverArchiveCount">0</span>)
+            </button>
+          </div>
+          <button class="primary-button small" data-page="publish">+ Новая поездка</button>
+        </div>
+
+        <div id="profileRides"></div>
+        <div id="profileRidesArchive" style="display: none;"></div>
+
+        <h3 class="eyebrow" id="lblDriverRequests" style="margin: 24px 0 14px;">ЗАЯВКИ ПАССАЖИРОВ НА МОИ ПОЕЗДКИ</h3>
+        <div id="profileDriverBookings"></div>
+      </section>
+
+      <!-- ОТДЕЛЬНЫЙ ЭКРАН 4: МОИ ПОСЫЛКИ -->
+      <section id="myParcelsPage" class="page">
+        <div class="screen-header-modern">
+          <button type="button" class="screen-back-btn" onclick="showPage('profile')" title="Назад в профиль">
+            ←
+          </button>
+          <h1 class="screen-header-title">Мои посылки</h1>
+          <div style="width: 36px;"></div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
+          <span style="font-size: 14px; color: #64748b; font-weight: 600;">Все ваши отправленные посылки</span>
+          <button class="primary-button small" data-page="parcels">+ Отправить посылку</button>
+        </div>
+
+        <div id="profileParcels"></div>
+      </section>
+
+      <!-- ОТДЕЛЬНЫЙ ЭКРАН 5: МОИ БРОНИРОВАНИЯ -->
+      <section id="myBookingsPage" class="page">
+        <div class="screen-header-modern">
+          <button type="button" class="screen-back-btn" onclick="showPage('profile')" title="Назад в профиль">
+            ←
+          </button>
+          <h1 class="screen-header-title">Мои бронирования</h1>
+          <div style="width: 36px;"></div>
+        </div>
+
+        <div id="profileBookings"></div>
+      </section>
+
+      <!-- ОТДЕЛЬНЫЙ ЭКРАН 6: ИСТОРИЯ ОПЕРАЦИЙ -->
+      <section id="myTransactionsPage" class="page">
+        <div class="screen-header-modern">
+          <button type="button" class="screen-back-btn" onclick="showPage('profile')" title="Назад в профиль">
+            ←
+          </button>
+          <h1 class="screen-header-title">История операций</h1>
+          <div style="width: 36px;"></div>
+        </div>
+
+        <div id="profileTransactionsList"></div>
+      </section>
+
+      <!-- ОТДЕЛЬНЫЙ ЭКРАН 7: УВЕДОМЛЕНИЯ -->
+      <section id="myNotificationsPage" class="page">
+        <div class="screen-header-modern">
+          <button type="button" class="screen-back-btn" onclick="showPage('profile')" title="Назад в профиль">
+            ←
+          </button>
+          <h1 class="screen-header-title">Уведомления</h1>
+          <div style="width: 36px;"></div>
+        </div>
+
+        <div id="profileNotifications"></div>
+      </section>
+
+      <!-- ОТДЕЛЬНЫЙ ЭКРАН 8: НАСТРОЙКИ -->
+      <section id="mySettingsPage" class="page">
+        <div class="screen-header-modern">
+          <button type="button" class="screen-back-btn" onclick="showPage('profile')" title="Назад в профиль">
+            ←
+          </button>
+          <h1 class="screen-header-title">Настройки</h1>
+          <div style="width: 36px;"></div>
+        </div>
+
+        <div class="card" style="padding: 20px; margin-bottom: 16px; background: white; border-radius: 18px; border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0,0,0,0.04);">
+          <h4 style="margin: 0 0 12px; font-size: 15px;" id="lblSetLang">🌐 Выбор языка интерфейса</h4>
+          <div class="lang-dropdown-wrapper" id="profileLangDropdownWrapper" style="display: inline-block;">
+            <button type="button" class="lang-current-trigger" id="profileCurrentLangBtn">
+              <span id="profileCurrentLangText">🇷🇺 Русский</span> <span style="font-size: 10px; margin-left: 4px;">▼</span>
+            </button>
+            <div class="lang-dropdown-menu" id="profileLangDropdownMenu" style="display: none;">
+              <button type="button" class="lang-dropdown-item active" data-lang="ru">🇷🇺 Русский</button>
+              <button type="button" class="lang-dropdown-item" data-lang="kg">🇰🇬 Кыргызча</button>
+              <button type="button" class="lang-dropdown-item" data-lang="en">🇬🇧 English</button>
+              <button type="button" class="lang-dropdown-item" data-lang="zh">🇨🇳 中文</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="padding: 20px; background: white; border-radius: 18px; border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0,0,0,0.04);">
+          <h4 style="margin: 0 0 14px; font-size: 15px;" id="lblSetNotifs">🔔 Настройки уведомлений</h4>
+          <div style="display: flex; flex-direction: column; gap: 14px;">
+            <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-size: 14px;">
+              <span>🚗 Уведомления о поездках</span>
+              <input type="checkbox" id="setNotifRides" checked style="width: 20px; height: 20px; accent-color: var(--green);" />
+            </label>
+            <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-size: 14px;">
+              <span>📦 Уведомления о посылках</span>
+              <input type="checkbox" id="setNotifParcels" checked style="width: 20px; height: 20px; accent-color: var(--green);" />
+            </label>
+            <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-size: 14px;">
+              <span>🚀 Выгодные поездки и акции</span>
+              <input type="checkbox" id="setNotifPromo" checked style="width: 20px; height: 20px; accent-color: var(--green);" />
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- АДМИНИСТРАТОР -->
+      <section id="adminPage" class="page">
+        <div class="page-heading">
+          <span class="eyebrow">УПРАВЛЕНИЕ СЕРВИСОМ</span>
+          <h1>Панель администратора</h1>
+          <p>
+            Здесь будет управление пользователями, поездками, посылками и
+            платежами.
+          </p>
+        </div>
+
+        <div class="notice">
+          Доступ разрешён только назначенному администратору через защищённую
+          серверную проверку.
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card admin-stat-card active" data-admin-tab="users">
+            <div style="font-size: 26px; margin-bottom: 4px;">👥</div>
+            <h3>Пользователи</h3>
+            <p id="adminUsers">Загрузка…</p>
+            <span style="font-size: 13px; color: var(--green); font-weight: 700; margin-top: 6px; display: inline-block;">Открыть список →</span>
+          </article>
+
+          <article class="feature-card admin-stat-card" data-admin-tab="rides">
+            <div style="font-size: 26px; margin-bottom: 4px;">🚗</div>
+            <h3>Поездки</h3>
+            <p id="adminRides">Загрузка…</p>
+            <span style="font-size: 13px; color: var(--green); font-weight: 700; margin-top: 6px; display: inline-block;">Открыть список →</span>
+          </article>
+
+          <article class="feature-card admin-stat-card" data-admin-tab="parcels">
+            <div style="font-size: 26px; margin-bottom: 4px;">📦</div>
+            <h3>Посылки</h3>
+            <p id="adminParcels">Загрузка…</p>
+            <span style="font-size: 13px; color: var(--green); font-weight: 700; margin-top: 6px; display: inline-block;">Открыть список →</span>
+          </article>
+
+          <article class="feature-card admin-stat-card" data-admin-tab="payments">
+            <div style="font-size: 26px; margin-bottom: 4px;">🔥</div>
+            <h3 id="adminTabPaymentsTitle">VIP и Доходы</h3>
+            <p id="adminPayments">Загрузка…</p>
+            <span style="font-size: 13px; color: var(--green); font-weight: 700; margin-top: 6px; display: inline-block;">Открыть список →</span>
+          </article>
+        </div>
+
+        
+        <!-- БЫСТРЫЕ ВКЛАДКИ АДМИНИСТРАТОРА -->
+        <div class="admin-tab-nav-pills">
+          <button type="button" class="admin-pill-btn active" data-admin-tab="users">👥 Управление пользователями</button>
+          <button type="button" class="admin-pill-btn" data-admin-tab="rides">🚗 Все поездки</button>
+          <button type="button" class="admin-pill-btn" data-admin-tab="parcels">📦 Посылки</button>
+          <button type="button" class="admin-pill-btn" data-admin-tab="payments">💳 Финансы и VIP</button>
+        </div>
+
+        <!-- 1. СЕКЦИЯ ПОЛЬЗОВАТЕЛЕЙ -->
+        <div id="adminTabUsers" class="admin-pane card" style="margin-top: 24px; padding: 22px; background: white; border-radius: 16px; border: 1px solid var(--border);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+            <h3 style="margin: 0;">👥 Управление пользователями</h3>
+            <span style="color: #6b7280; font-size: 13px;">Управление аккаунтами и балансами водителей/пассажиров</span>
+          </div>
+          
+          <div style="margin-bottom: 16px;">
+            <input type="text" id="adminUserSearchInput" placeholder="🔍 Быстрый поиск пользователя по имени, телефону или email..." style="width: 100%; max-width: 440px; padding: 11px 16px; border-radius: 12px; border: 1.5px solid #dce5df; font-size: 14px; outline: none; background: #f8fafc;" />
+          </div>
+
+          <div id="adminUsersList"></div>
+        </div>
+
+        <!-- 2. СЕКЦИЯ ПОЕЗДОК -->
+        <div id="adminTabRides" class="admin-pane card" style="display: none; margin-top: 24px; padding: 22px; background: white; border-radius: 16px; border: 1px solid var(--border);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+            <h3 style="margin: 0;">🚗 Все опубликованные поездки</h3>
+            <span style="color: #6b7280; font-size: 13px;">Модерация, статус VIP и удаление маршрутов</span>
+          </div>
+          <div id="adminRidesList"></div>
+        </div>
+
+        <!-- 3. СЕКЦИЯ ПОСЫЛОК -->
+        <div id="adminTabParcels" class="admin-pane card" style="display: none; margin-top: 24px; padding: 22px; background: white; border-radius: 16px; border: 1px solid var(--border);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+            <h3 style="margin: 0;">📦 Все заказы на посылки</h3>
+            <span style="color: #6b7280; font-size: 13px;">Управление отправлениями и VIP доставкой</span>
+          </div>
+          <div id="adminParcelsList"></div>
+        </div>
+
+        <!-- 4. СЕКЦИЯ VIP УСЛУГ И ДОХОДОВ -->
+        <div id="adminTabPayments" class="admin-pane card" style="display: none; margin-top: 24px; padding: 22px; background: white; border-radius: 16px; border: 1px solid var(--border);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+            <h3 style="margin: 0;">🔥 Доходы от VIP-услуг (50 сом) и пополнения баланса</h3>
+            <span style="color: #6b7280; font-size: 13px;">Все публикации бесплатны. Доход формируется от поднятия в VIP</span>
+          </div>
+          <div id="adminPaymentsList"></div>
+        </div>
+
+        <!-- НАСТРОЙКИ КАРТЫ 2ГИС -->
+        <div style="background: #ffffff; border-radius: 16px; padding: 18px; margin-top: 20px; border: 1.5px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.04);">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+            <h3 style="margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; color: #0f172a;">
+              🗺️ Картография 2ГИС MapGL API
+            </h3>
+            <span style="font-size: 11px; background: #ecfdf5; color: #047857; font-weight: 700; padding: 3px 8px; border-radius: 6px;">
+              Официальный движок
+            </span>
+          </div>
+          <p style="font-size: 12px; color: #64748b; line-height: 1.5; margin-bottom: 12px;">
+            Для включения официального 3D-векторного движка 2ГИС укажите ваш ключ разработчика с <a href="https://dev.2gis.kg/" target="_blank" style="color: #059669; font-weight: 700; text-decoration: underline;">dev.2gis.kg</a> или <a href="https://platform.2gis.ru/" target="_blank" style="color: #059669; font-weight: 700; text-decoration: underline;">platform.2gis.ru</a>. Если ключ не указан, карта бесперебойно работает на OpenStreetMap Leaflet.
+          </p>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <input type="text" id="adminTwoGisApiKey" class="input-field" placeholder="Вставьте API-ключ 2ГИС" value="7cc87f58-d839-4096-aa21-e6e0188d20c6" style="flex: 1; min-width: 200px; padding: 10px; border-radius: 8px; border: 1.5px solid #cbd5e1;" />
+            <button type="button" id="btnSaveTwoGisKey" class="primary-button" style="padding: 10px 16px; font-weight: 700; white-space: nowrap;">
+              💾 Сохранить ключ
+            </button>
+          </div>
+          <div id="twoGisKeySaveStatus" style="font-size: 12px; color: #059669; font-weight: 700; margin-top: 8px; display: none;">
+            ✅ Ключ 2ГИС успешно сохранен в системе!
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <a href="#" class="logo" data-page="home">
+        <svg class="logo-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <rect width="48" height="48" rx="13" fill="#0a8f66" />
+          <path d="M1 44 L16 12 L31 44 Z" fill="#054b37" />
+          <path d="M16 12 L18.8 17.4 L13.2 17.4 Z" fill="#ffffff" />
+          <path d="M19 44 L35 17 L48 44 Z" fill="#0fa87a" />
+          <path d="M35 17 L37.5 21.6 L32.5 21.6 Z" fill="#ffffff" />
+          <path
+            d="M6 44 C 15 40.5, 17 34, 24 34 C 31 34, 33 40.5, 42 44"
+            fill="none"
+            stroke="#ffffff"
+            stroke-width="3.4"
+            stroke-linecap="round"
+          />
+          <text
+            x="24"
+            y="12.5"
+            text-anchor="middle"
+            font-family="Arial, Helvetica, sans-serif"
+            font-size="12"
+            font-weight="800"
+            letter-spacing="0.5"
+            fill="#ffffff"
+          >
+            NP
+          </text>
+        </svg>
+        <span>Nur<span class="logo-green">Poput</span></span>
+      </a>
+      <p>NurPoput — вместе выгоднее. Кыргызстан 🇰🇬</p>
+      <small
+        >Поездки, бронирования, посылки и сообщения сохраняются в общей базе
+        данных сервиса.</small
+      >
+    </footer>
+
+    
+    <!-- МОДАЛЬНОЕ ОКНО ПЛАТНОГО ПРОДВИЖЕНИЯ 🚀 (50 СОМ / 100 СОМ / 150 СОМ) -->
+    <div id="promoModal" class="modal-overlay" style="display: none; z-index: 2800;">
+      <div class="modal-content" style="max-width: 480px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <h3 style="margin: 0; font-size: 19px;" id="promoModalTitle">🚀 Платное продвижение маршрута</h3>
+          <button type="button" id="btnClosePromoModal" style="background: none; border: none; font-size: 26px; cursor: pointer; color: #94a3b8; line-height: 1;">&times;</button>
+        </div>
+        <p style="color: #475569; font-size: 13px; line-height: 1.4; margin-bottom: 14px;" id="promoModalDesc">
+          Поднимите поездку на 1-е место в поиске со значком <b>🚀 ВЫГОДНАЯ ПОЕЗДКА</b>. Всем пользователям будет отправлено мгновенное уведомление с кнопкой просмотра!
+        </p>
+        <div id="promoTargetRideSummary" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; margin-bottom: 14px; font-size: 13px;"></div>
+        
+        <div class="promo-tiers-grid" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px;">
+          <label class="promo-tier-card active" data-tier="24h" data-price="100">
+            <input type="radio" name="promoTier" value="100" checked />
+            <div style="flex: 1;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <strong style="color: #0f172a; font-size: 15px;">⚡ 24 часа в ТОПе (VIP 1)</strong>
+                <span style="font-weight: 800; color: #047857; font-size: 16px;">100 сом</span>
+              </div>
+              <small style="color: #64748b;">Быстро найти пассажиров на сегодня-завтра</small>
+            </div>
+          </label>
+
+          <label class="promo-tier-card" data-tier="3d" data-price="150">
+            <input type="radio" name="promoTier" value="150" />
+            <div style="flex: 1;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <strong style="color: #0f172a; font-size: 15px;">🚀 3 дня в ТОПе (VIP 2) <span style="background: #ecfdf5; color: #047857; font-size: 11px; padding: 2px 6px; border-radius: 6px; margin-left: 4px;">Выгодно</span></strong>
+                <span style="font-weight: 800; color: #047857; font-size: 16px;">150 сом</span>
+              </div>
+              <small style="color: #64748b;">Закрепление на все выходные или будни</small>
+            </div>
+          </label>
+
+          <label class="promo-tier-card" data-tier="7d" data-price="200">
+            <input type="radio" name="promoTier" value="200" />
+            <div style="flex: 1;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <strong style="color: #0f172a; font-size: 15px;">👑 7 дней в ТОПе (VIP 3) <span style="background: #fef3c7; color: #b45309; font-size: 11px; padding: 2px 6px; border-radius: 6px; margin-left: 4px;">Максимум</span></strong>
+                <span style="font-weight: 800; color: #047857; font-size: 16px;">200 сом</span>
+              </div>
+              <small style="color: #64748b;">Полная неделя в топе с постоянным потоком клиентов</small>
+            </div>
+          </label>
+        </div>
+
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
+          <span style="font-size: 13px; color: #475569;" id="lblPromoBal">Ваш текущий баланс:</span>
+          <span style="font-weight: 800; font-size: 17px; color: var(--green);"><span id="promoCurrentBalance">0</span> сом</span>
+        </div>
+
+        <input type="hidden" id="promoTargetRideId" value="" />
+        <input type="hidden" id="promoSelectedAmount" value="50" />
+
+        <button type="button" id="btnConfirmPromoPayment" class="primary-button" style="width: 100%; min-height: 48px; font-size: 15px;">
+          🚀 Оплатить и поднять маршрут
+        </button>
+        <button type="button" id="btnPromoTopupShortcut" class="secondary-button" style="width: 100%; margin-top: 8px; display: none;">
+          ➕ Пополнить баланс
+        </button>
+        <p id="promoModalMessage" class="form-message" style="margin-top: 10px; text-align: center;"></p>
+      </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО ПОПОЛНЕНИЯ БАЛАНСА -->
+    <div id="topupModal" class="modal-overlay" style="display: none;">
+      <div class="modal-content" style="max-height: 90vh; overflow-y: auto;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <h3 style="margin: 0; font-size: 19px;" id="modalTopupTitle">💳 Пополнение баланса водителя</h3>
+          <button type="button" id="btnCloseTopupModal" style="background: none; border: none; font-size: 26px; cursor: pointer; color: #94a3b8; line-height: 1;">&times;</button>
+        </div>
+
+        <p style="margin: 0 0 12px; font-size: 13px; color: #475569;" id="modalTopupDesc">
+          Переведите нужную сумму через <b>MBank</b> или <b>О!Деньги</b> и прикрепите чек. Администратор проверит поступление и зачислит деньги на баланс.
+        </p>
+
+        <!-- БЛОК ВЫБОРА БАНКА И РЕКВИЗИТОВ -->
+        <div class="bank-info-box" style="margin-bottom: 14px;">
+          <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+            <button type="button" id="btnSelectMBank" class="bank-choice-btn active" style="flex: 1; padding: 10px 8px; border-radius: 10px; border: 2px solid #0284c7; background: #f0f9ff; color: #0369a1; font-weight: 700; font-size: 13px; cursor: pointer;">
+              🏦 MBank (Эмбанк)
+            </button>
+            <button type="button" id="btnSelectODengi" class="bank-choice-btn" style="flex: 1; padding: 10px 8px; border-radius: 10px; border: 2px solid #e2e8f0; background: #ffffff; color: #475569; font-weight: 700; font-size: 13px; cursor: pointer;">
+              📱 О!Деньги
+            </button>
+          </div>
+
+          <div style="background: white; border-radius: 10px; padding: 10px 12px; border: 1px solid #bbf7d0; margin-bottom: 10px;">
+            <div style="font-size: 12px; color: #64748b; margin-bottom: 2px;">Номер для перевода:</div>
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+              <span style="font-size: 18px; font-weight: 800; color: #0f172a; letter-spacing: 0.5px;">+996 700 30 31 33</span>
+              <button type="button" id="btnCopyPhone" class="btn-copy-tag" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer;">
+                📋 Скопировать
+              </button>
+            </div>
+            <div id="bankRecipientNotice" style="margin-top: 6px; font-size: 13px; color: #15803d; font-weight: 600;">
+              Получатель в MBank: <b>Нурпери Ж.</b>
+            </div>
+          </div>
+
+          <!-- КНОПКИ БЫСТРОГО ПЕРЕХОДА В БАНК -->
+          <div style="display: flex; gap: 8px;">
+            <button type="button" id="btnLaunchMBank" class="bank-app-link" style="flex: 1; background: linear-gradient(135deg, #0284c7, #0369a1); color: white; border: none; text-align: center; padding: 10px 8px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;">
+              📲 Открыть MBank
+            </button>
+            <button type="button" id="btnLaunchODengi" class="bank-app-link" style="flex: 1; background: linear-gradient(135deg, #e11d48, #be123c); color: white; border: none; text-align: center; padding: 10px 8px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;">
+              📱 Открыть О!Деньги
+            </button>
+          </div>
+        </div>
+
+        <!-- СУММА -->
+        <div style="margin-bottom: 12px;">
+          <label style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;">Сумма пополнения (сом):</label>
+          <div class="topup-presets" style="margin-top: 4px; margin-bottom: 8px;">
+            <button type="button" class="topup-preset-btn active" data-amount="50">50 сом (1 VIP)</button>
+            <button type="button" class="topup-preset-btn" data-amount="100">100 сом (2 VIP)</button>
+            <button type="button" class="topup-preset-btn" data-amount="200">200 сом</button>
+            <button type="button" class="topup-preset-btn" data-amount="500">500 сом</button>
+          </div>
+          <input id="topupCustomAmount" type="number" min="10" max="50000" value="50" style="width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 16px; font-weight: 700; color: #1f2937;" />
+        </div>
+
+        <!-- ОТПРАВИТЕЛЬ -->
+        <div style="margin-bottom: 12px;">
+          <label for="topupSenderInfo" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;" id="lblTopupSender">
+            Ваш номер или имя отправителя в банке:
+          </label>
+          <input id="topupSenderInfo" type="text" placeholder="Например: ваше имя или последние цифры из чека" style="width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px;" required />
+        </div>
+
+        <!-- ПРИКРЕПЛЕНИЕ СКРИНШОТА ЧЕКА -->
+        <div style="margin-bottom: 14px;">
+          <label style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;">
+            Прикрепите скриншот / фото чека:
+          </label>
+          <div id="receiptDropBox" style="border: 2px dashed #94a3b8; border-radius: 10px; padding: 12px; text-align: center; background: #f8fafc; cursor: pointer;">
+            <input type="file" id="topupReceiptFile" accept="image/*" style="display: none;" />
+            <div id="receiptPlaceholder">
+              <span style="font-size: 24px; display: block; margin-bottom: 4px;">📸</span>
+              <span style="font-size: 13px; color: #0284c7; font-weight: 700;">Нажмите, чтобы прикрепить скриншот чека</span>
+              <div style="font-size: 11px; color: #64748b; margin-top: 2px;">Администратор проверит чек и сразу зачислит сумму</div>
+            </div>
+            <div id="receiptPreviewBox" style="display: none;">
+              <img id="receiptPreviewImg" src="" alt="Чек" style="max-height: 140px; max-width: 100%; border-radius: 6px; border: 1px solid #cbd5e1; object-fit: contain; margin-bottom: 6px;" />
+              <button type="button" id="btnRemoveReceipt" style="display: block; margin: 0 auto; background: none; border: none; color: #dc2626; font-size: 12px; cursor: pointer; font-weight: 600;">✕ Удалить фото</button>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" id="btnSubmitTopup" class="primary-button" style="width: 100%; min-height: 46px; font-size: 15px;">
+          📩 Я оплатил(а) — отправить заявку на проверку
+        </button>
+        <p id="topupModalMessage" class="form-message" style="margin-top: 10px; text-align: center;"></p>
+      </div>
+    </div>
+
+    <!-- ОКНО ПРОСМОТРА ЧЕКА (ДЛЯ АДМИНИСТРАТОРА И ВОДИТЕЛЯ) -->
+    <div id="receiptModal" class="modal-overlay" style="display: none; z-index: 3000;">
+      <div class="modal-content" style="max-width: 600px; text-align: center; background: #0f172a; color: white;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+          <h4 style="margin: 0; color: white; font-size: 16px;">🧾 Чек об оплате</h4>
+          <button type="button" id="btnCloseReceiptModal" style="background: none; border: none; font-size: 26px; cursor: pointer; color: #cbd5e1; line-height: 1;">&times;</button>
+        </div>
+        <img id="receiptModalImg" src="" alt="Чек" style="max-width: 100%; max-height: 75vh; border-radius: 8px; object-fit: contain;" />
+      </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО БРОНИРОВАНИЯ МЕСТ ПАССАЖИРОМ -->
+    <div id="bookingModal" class="modal-overlay" style="display: none; z-index: 2500;">
+      <div class="modal-content" style="max-width: 480px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+          <h3 style="margin: 0; font-size: 19px;" id="bookingModalTitle">💺 Бронирование мест</h3>
+          <button type="button" id="btnCloseBookingModal" style="background: none; border: none; font-size: 26px; cursor: pointer; color: #94a3b8; line-height: 1;">&times;</button>
+        </div>
+
+        <div id="bookingRideSummary" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; margin-bottom: 16px;">
+          <!-- Заполняется динамически -->
+        </div>
+
+        <form id="bookingSeatsForm">
+          <input type="hidden" id="bookingTargetRideId" value="" />
+
+          <div class="form-group" style="margin-bottom: 14px;">
+            <label for="bookingSeatsCount" style="font-weight: 700; font-size: 14px; display: block; margin-bottom: 6px;">
+              Сколько мест вы хотите забронировать?
+            </label>
+            <select id="bookingSeatsCount" style="width: 100%; padding: 10px 14px; border-radius: 10px; border: 1.5px solid var(--green); font-size: 16px; font-weight: 700; color: #0f172a;">
+              <option value="1">1 место</option>
+            </select>
+            <small style="color: #64748b; font-size: 12px; display: block; margin-top: 4px;">
+              Можно забронировать сразу несколько мест для себя и попутчиков.
+            </small>
+          </div>
+
+          <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
+            <span style="font-size: 14px; color: #065f46; font-weight: 600;">Итого к оплате водителю:</span>
+            <span style="font-size: 20px; font-weight: 900; color: #047857;"><span id="bookingTotalSum">0</span> сом</span>
+          </div>
+
+          <div style="font-size: 12px; color: #64748b; margin-bottom: 16px; line-height: 1.4;">
+            ℹ️ Оплата производится напрямую водителю при посадке. Никаких скрытых комиссий с пассажиров!
+          </div>
+
+          <button type="submit" id="btnConfirmBooking" class="primary-button" style="width: 100%; min-height: 48px; font-size: 15px;">
+            ✅ Подтвердить бронирование
+          </button>
+          <p id="bookingModalMessage" class="form-message" style="margin-top: 10px; text-align: center;"></p>
+        </form>
+      </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО СОХРАНЕНИЯ ЗАЯВКИ НА ПОИСК МАШИНЫ -->
+    <div id="rideRequestModal" class="modal-overlay" style="display: none; z-index: 2500;">
+      <div class="modal-content" style="max-width: 480px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+          <h3 style="margin: 0; font-size: 19px;">🔔 Заявка на поиск машины</h3>
+          <button type="button" id="btnCloseRideRequestModal" style="background: none; border: none; font-size: 26px; cursor: pointer; color: #94a3b8; line-height: 1;">&times;</button>
+        </div>
+
+        <p style="margin: 0 0 14px; font-size: 14px; color: #475569; line-height: 1.4;">
+          Сейчас по этому направлению нет свободных машин. Оставьте заявку — <b>мы пришлем вам уведомление сразу же</b>, как только водитель создаст подходящую поездку!
+        </p>
+
+        <form id="saveRideRequestForm">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+            <div>
+              <label for="reqFromCity" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;">Откуда</label>
+              <select id="reqFromCity" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1;" required></select>
+            </div>
+            <div>
+              <label for="reqToCity" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;">Куда</label>
+              <select id="reqToCity" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1;" required></select>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+            <div>
+              <label for="reqDate" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;">Дата поездки</label>
+              <input id="reqDate" type="date" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1;" required />
+            </div>
+            <div>
+              <label for="reqTime" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;">Время (желаемое)</label>
+              <input id="reqTime" type="time" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1;" />
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+            <div>
+              <label for="reqSeats" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;">Сколько мест</label>
+              <select id="reqSeats" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1;">
+                <option value="1">1 место</option>
+                <option value="2">2 места</option>
+                <option value="3">3 места</option>
+                <option value="4">4+ мест</option>
+              </select>
+            </div>
+            <div>
+              <label for="reqCarClass" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;">Класс авто</label>
+              <select id="reqCarClass" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1;">
+                <option value="">Любой</option>
+                <option value="economy">Эконом</option>
+                <option value="comfort">Комфорт</option>
+                <option value="business">Бизнес</option>
+                <option value="minivan">Минивэн</option>
+                <option value="premium">Премиум</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 14px;">
+            <label for="reqPassengerPhone" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px;">
+              Ваш телефон для связи с водителем:
+            </label>
+            <input id="reqPassengerPhone" type="tel" placeholder="+996 ..." style="width: 100%; padding: 8px 12px; border-radius: 8px; border: 1px solid #cbd5e1;" required />
+          </div>
+
+          <button type="submit" id="btnSubmitRideRequest" class="primary-button" style="width: 100%; min-height: 46px; font-size: 15px;">
+            🔔 Сохранить заявку (бесплатно)
+          </button>
+          <p id="rideRequestModalMessage" class="form-message" style="margin-top: 10px; text-align: center;"></p>
+        </form>
+      </div>
+    </div>
+
+    
+        <button type="button" id="btnCloseIosModal" class="primary-button" style="width: 100%;">Понятно</button>
+      </div>
+    </div>
+
+    
+    <!-- НИЖНЯЯ МОБИЛЬНАЯ НАВИГАЦИЯ (В СТИЛЕ ПРИЛОЖЕНИЯ) -->
+    
+    <!-- БОЛЬШАЯ ИНТЕРАКТИВНАЯ КАРТА КЫРГЫЗСТАНА С РЕАЛЬНЫМИ ДОРОГАМИ И GPS -->
+    
+    <!-- МОДАЛЬНОЕ ОКНО ПУБЛИКАЦИИ ЗАЯВКИ ПАССАЖИРА («ИЩУ ПОЕЗДКУ») -->
+    <div id="passengerRequestModal" class="modal" role="dialog" aria-modal="true" style="display: none;">
+      <div class="modal-content" style="max-width: 520px; width: 92%; padding: 24px; border-radius: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+          <h3 style="margin: 0; font-size: 18px; color: #0f172a; font-weight: 800;">🙋 Опубликовать заявку на поездку</h3>
+          <button type="button" id="btnClosePassengerModal" class="modal-close" style="font-size: 24px; background: none; border: none; cursor: pointer;">&times;</button>
+        </div>
+
+        <form id="passengerRequestForm">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="passReqFrom">Откуда</label>
+              <select id="passReqFrom" required></select>
+            </div>
+            <div class="form-group">
+              <label for="passReqTo">Куда</label>
+              <select id="passReqTo" required></select>
+            </div>
+            <div class="form-group">
+              <label for="passReqDate">Дата поездки</label>
+              <input id="passReqDate" type="date" required />
+            </div>
+            <div class="form-group">
+              <label for="passReqTime">Желаемое время</label>
+              <input id="passReqTime" type="time" />
+            </div>
+            <div class="form-group">
+              <label for="passReqSeats">Количество мест / пассажиров</label>
+              <select id="passReqSeats">
+                <option value="1" selected>1 человек</option>
+                <option value="2">2 человека</option>
+                <option value="3">3 человека</option>
+                <option value="4">4 человека</option>
+                <option value="5">5+ человек</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="passReqPhone">Телефон для связи</label>
+              <input id="passReqPhone" type="tel" placeholder="+996 (XXX) XX-XX-XX" required />
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top: 10px;">
+            <label for="passReqComment">Пожелания и комментарий к поездке</label>
+            <textarea id="passReqComment" rows="3" style="width: 100%; border-radius: 8px; border: 1.5px solid #cbd5e1; padding: 10px; font-family: inherit; font-size: 14px;" placeholder="Например: «Я одна, ищу машину из Бишкека в Ош на завтра после 14:00, багаж — один рюкзак»" required></textarea>
+          </div>
+
+          <!-- VIP ОПЦИЯ -->
+          <div style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 12px; padding: 12px; margin: 12px 0;">
+            <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 13.5px; font-weight: 700; color: #92400e; margin: 0;">
+              <input type="checkbox" id="passReqIsVip" style="width: 18px; height: 18px; margin-top: 2px;" />
+              <span>
+                👑 Закрепить в ТОП (VIP, +100 сом)<br>
+                <small style="font-weight: 400; color: #78350f; font-size: 11.5px; display: block; margin-top: 2px;">
+                  Ваша заявка будет на 1-м месте в списке заявок, водители увидят её первыми и свяжутся с вами.
+                </small>
+              </span>
+            </label>
+          </div>
+
+          <!-- ТАРИФ И БЕСПЛАТНЫЕ ПУБЛИКАЦИИ -->
+          <div class="notice" style="background: #f0fdf4; border-color: #bbf7d0; color: #166534; font-size: 12.5px; margin-bottom: 14px;">
+            🎁 <b>Бесплатная публикация:</b> Первые <b>3 заявки</b> бесплатно! У вас осталось: <b id="lblPassengerFreeRidesCount">3</b> из 3. После этого каждая следующая заявка стоит 50 сомов (спишется с баланса).
+          </div>
+
+          <button type="submit" class="primary-button" style="width: 100%; padding: 12px; font-size: 15px; font-weight: 800;">
+            🚀 Опубликовать заявку
+          </button>
+          <p id="passReqMessage" class="form-message" role="status" style="margin-top: 8px;"></p>
+        </form>
+      </div>
+    </div>
+
+    <div id="gisMapModal" class="gis-map-modal" style="display: none;">
+      <!-- ВЕРХНЯЯ ПАНЕЛЬ МАРШРУТА И ФИЛЬТРОВ (ПЛАВАЮЩАЯ) -->
+      <div class="gis-map-header" id="gisMapHeader">
+        <div class="gis-map-title-box">
+          <button type="button" id="btnCloseGisMap" class="secondary-button small" style="padding: 6px 12px; font-weight: 700; white-space: nowrap;">
+            ← Закрыть
+          </button>
+          <div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <strong id="gisRouteTitle" style="font-size: 14px; color: #0f172a;">Интерактивная карта дорог</strong>
+              <span class="gis-badge-live" id="gisHeaderStatusBadge">GPS Готов</span>
+            </div>
+            
+          </div>
+          <!-- Кнопка скрытия верхней плашки для полного обзора карты -->
+          <button type="button" id="btnToggleHeaderView" class="secondary-button small" style="padding: 6px 10px; font-size: 12px; margin-left: auto;" title="Скрыть/показать панель поиска">
+            👁️ Обзор
+          </button>
+        </div>
+
+        <!-- СЕЛЕКТОРЫ ВЫБОРА МАРШРУТА ПРЯМО НА КАРТЕ -->
+        
+        <!-- ПОИСК ГОРОДОВ, СЕЛ, УЛИЦ И МЕСТ В КЫРГЫЗСТАНЕ (КАК В 2ГИС) -->
+        <div class="map-search-bar-row">
+          <div class="map-search-box">
+            <span class="map-search-lens">🔍</span>
+            <input type="text" id="mapSearchInput" class="map-search-field" placeholder="Поиск: город, село, улица, АЗС, кафе или туалет..." autocomplete="off" />
+            <button type="button" id="btnClearMapSearch" class="map-search-clear-btn" style="display: none;">✕</button>
+          </div>
+          <div id="mapSearchResults" class="map-search-results-dropdown" style="display: none;"></div>
+        </div>
+
+        <div class="map-route-selector-bar" id="mapRouteSelectors">
+          <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; width: 100%;">
+            <select id="mapRouteFrom" class="map-city-select" title="Город отправления"></select>
+            <span style="color: #059669; font-weight: 900; font-size: 15px;">➔</span>
+            <select id="mapRouteTo" class="map-city-select" title="Пункт назначения"></select>
+            <button type="button" id="btnBuildRoute" class="primary-button small" style="padding: 6px 12px; font-size: 12px; font-weight: 700;">
+              🛣️ Маршрут
+            </button>
+          </div>
+        </div>
+
+        <!-- ФИЛЬТРЫ ТОЧЕК ВДОЛЬ ДОРОГИ (ГОРИЗОНТАЛЬНЫЙ СКРОЛЛ) -->
+        <div class="gis-map-filters" id="mapPoisFilters">
+          <button type="button" class="gis-filter-chip active" data-filter="all">🗺️ Все точки</button>
+          <button type="button" class="gis-filter-chip" data-filter="cafe">☕ Кафе и еда</button>
+          <button type="button" class="gis-filter-chip" data-filter="wc">🚻 Чистые туалеты</button>
+          <button type="button" class="gis-filter-chip" data-filter="gas">⛽ АЗС Газпром</button>
+          <button type="button" class="gis-filter-chip" data-filter="ev">⚡ Зарядки EV</button>
+          <button type="button" class="gis-filter-chip" data-filter="mosque">🕌 Мечети / Намаз</button>
+          <button type="button" class="gis-filter-chip" data-filter="hotel">🏨 Гостиницы / Отдых</button>
+          <button type="button" class="gis-filter-chip" data-filter="pharmacy">💊 Аптеки</button>
+          <button type="button" class="gis-filter-chip" data-filter="hospital">🏥 Больницы и медпункты</button>
+          <button type="button" class="gis-filter-chip" data-filter="nosignal">📵 Без связи</button>
+          <button type="button" class="gis-filter-chip" data-filter="cellular" style="background: #f0fdf4; color: #15803d; border-color: #bbf7d0;">📶 Связь Mega / O! / Beeline</button>
+          <button type="button" class="gis-filter-chip" id="btnReportDeadZone" style="background: #fef2f2; color: #b91c1c; border-color: #fecaca;">📢 Сообщить о связи</button>
+        </div>
+      </div>
+
+      
+        <div id="gisDetourBanner" style="display: none; background: #fef3c7; border: 1.5px solid #f59e0b; border-radius: 10px; padding: 8px 12px; margin-top: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="font-size: 18px;">📍</span>
+            <span style="font-size: 13px; font-weight: 700; color: #92400e;" id="gisDetourBannerText">Включен заезд в объект</span>
+          </div>
+          <button type="button" id="btnCancelDetour" class="secondary-button small" style="background: #fff; color: #b45309; border-color: #d97706; font-weight: 700;">
+            ↩️ Вернуться на основной маршрут
+          </button>
+        </div>
+
+      <!-- КАРТА НА ВЕСЬ ЭКРАН -->
+      
+      <!-- ОФЛАЙН ИНДИКАТОР -->
+      <div id="gisOfflineIndicator" class="gis-offline-indicator" style="display: none;">
+        📡 Офлайн-режим: маршрут и GPS-трекинг работают без интернета
+      </div>
+
+      <!-- ПРЕДУПРЕЖДЕНИЕ О ЗОНЕ БЕЗ СВЯЗИ -->
+      <div id="gisCellularAlertBanner" class="gis-cellular-alert-banner" style="display: none;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 18px;">⚠️</span>
+          <div style="flex: 1;">
+            <strong id="gisCellularAlertTitle" style="font-size: 12px; color: #991b1b; display: block;">Внимание: Впереди зона без связи</strong>
+            <span id="gisCellularAlertDesc" style="font-size: 11px; color: #7f1d1d;">Тоннель Төө-Ашуу через ~10 км. Маршрут сохранен в памяти устройства.</span>
+          </div>
+          <button type="button" id="btnCloseCellularAlert" style="background: none; border: none; font-size: 16px; cursor: pointer; color: #991b1b; padding: 4px;">✕</button>
+        </div>
+      </div>
+
+      <div class="gis-map-body">
+        <div id="interactiveGisMap"></div>
+
+        <!-- ПЛАВАЮЩИЕ КНОПКИ УПРАВЛЕНИЯ КАРТОЙ (СПРАВА ПО ЦЕНТРУ) -->
+        <div class="map-floating-controls">
+          <button type="button" id="btnCustomZoomIn" class="map-ctrl-btn" title="Приблизить карту">+</button>
+          <button type="button" id="btnCustomZoomOut" class="map-ctrl-btn" title="Отдалить карту">−</button>
+          <button type="button" id="btnMarkDeadZoneQuick" class="map-ctrl-btn dead-zone-btn" title="Отметить зону без связи прямо здесь">📵</button>
+          <button type="button" id="btnMapGeolocate" class="map-ctrl-btn locate" title="Мое местоположение">🎯</button>
+        </div>
+
+        <!-- ПАНЕЛЬ В НИЖНЕЙ ЧАСТИ ЭКРАНА С ИНФОРМАЦИЕЙ О ПОЕЗДКЕ (СВОРАЧИВАЕМАЯ) -->
+        <div class="trip-bottom-panel" id="tripBottomPanel">
+          <!-- РУЧКА / КНОПКА СВОРАЧИВАНИЯ И РАЗВОРАЧИВАНИЯ ПАНЕЛИ -->
+          <button type="button" class="trip-panel-toggle-btn" id="btnToggleTripPanel" title="Свернуть / развернуть панель">
+            <span class="trip-drag-handle"></span>
+            <span id="tripToggleText" style="font-size: 11px; font-weight: 700; color: #64748b;">Свернуть панель ▼</span>
+          </button>
+
+          <!-- РЕЖИМ 1: ДО НАЖАТИЯ «НАЧАТЬ ПОЕЗДКУ» (ТОЛЬКО ПОСТРОЕННЫЙ МАРШРУТ И РАСЧЕТ) -->
+          <div id="tripPreStartMode">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <div style="font-size: 16px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                <span>🚩 <span id="tripFromLabel">Бишкек</span></span>
+                <span style="color: #059669;">➔</span>
+                <span>🏁 <span id="tripToLabel">Ош</span></span>
+              </div>
+              <span style="background: #ecfdf5; color: #047857; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 6px; border: 1px solid #a7f3d0;">
+                🛣️ Трасса М41
+              </span>
+            </div>
+
+            
+            <!-- ВЫБОР ВАРИАНТОВ МАРШРУТА (КАК В 2ГИС: ОСНОВНОЙ И АЛЬТЕРНАТИВНЫЙ) -->
+            <div class="route-variants-tabs" id="routeVariantsTabs">
+              <button type="button" class="route-variant-card active" data-variant-idx="0" id="rvBtn0">
+                <div class="rv-title-badge">
+                  <strong id="rvName0">Маршрут 1: Основной</strong>
+                  <span class="rv-badge green" id="rvBadge0">⚡ Быстрый</span>
+                </div>
+                <div class="rv-meta">
+                  <span id="rvDist0">615 км</span> · <span id="rvDur0">~10 ч 30 мин</span>
+                </div>
+                <div class="rv-desc" id="rvDesc0">Трасса М41 через Төө-Ашуу и Ала-Бель</div>
+              </button>
+              <button type="button" class="route-variant-card" data-variant-idx="1" id="rvBtn1">
+                <div class="rv-title-badge">
+                  <strong id="rvName1">Маршрут 2: Альтернативный</strong>
+                  <span class="rv-badge blue" id="rvBadge1">🏔️ Через Казарман</span>
+                </div>
+                <div class="rv-meta">
+                  <span id="rvDist1">580 км</span> · <span id="rvDur1">~11 ч 45 мин</span>
+                </div>
+                <div class="rv-desc" id="rvDesc1">Альтернативная трасса Север — Юг</div>
+              </button>
+            </div>
+
+            <div class="trip-metrics-row">
+              <div class="trip-metric-item">
+                <span class="trip-metric-label">📏 Расстояние</span>
+                <span class="trip-metric-val" id="tripDistanceKm">615 км</span>
+              </div>
+              <div class="trip-metric-item">
+                <span class="trip-metric-label">⏱️ Время в пути</span>
+                <span class="trip-metric-val" id="tripDurationTime">~10 ч 30 мин</span>
+              </div>
+              <div class="trip-metric-item">
+                <span class="trip-metric-label">📍 Точки в пути</span>
+                <span class="trip-metric-val" id="tripPoisCount" style="color: #059669;">20 объектов</span>
+              </div>
+            </div>
+
+            
+            <div style="display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;">
+              <button type="button" id="btnShareRoutePre" class="secondary-button" style="flex: 1; font-size: 12px; padding: 8px 10px; font-weight: 700; white-space: nowrap;">
+                🔗 Поделиться маршрутом
+              </button>
+              <button type="button" id="btnNotifyRelativePre" class="secondary-button" style="flex: 1; font-size: 12px; padding: 8px 10px; font-weight: 700; color: #047857; border-color: #a7f3d0; background: #ecfdf5; white-space: nowrap;">
+                📲 Сообщить близкому
+              </button>
+            </div>
+            <button type="button" id="btnStartTrip" class="trip-action-btn start-trip-btn">
+              🚗 Начать поездку
+            </button>
+          </div>
+
+          <!-- РЕЖИМ 2: ПОСЛЕ НАЖАТИЯ «НАЧАТЬ ПОЕЗДКУ» (РЕАЛЬНОЕ GPS-ОТСЛЕЖИВАНИЕ) -->
+          <div id="tripLiveTrackingMode" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <div style="font-size: 15px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 6px;">
+                <span>🚩 <span id="tripLiveFrom">Бишкек</span> ➔ 🏁 <span id="tripLiveTo">Ош</span></span>
+              </div>
+              <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;"><span class="gis-badge-live" id="gpsLiveBadge">📡 GPS Поиск...</span><div id="tripLiveNetworkTelemetry" class="trip-telemetry-badge good"><span id="telemetryIcon">📶</span> <span id="telemetryText">Сеть: 4G</span></div></div>
+            </div>
+
+            <div class="trip-metrics-grid">
+              <div class="trip-metric-card">
+                <span class="trip-metric-label">⚡ Скорость (GPS)</span>
+                <span class="trip-metric-val" id="gpsSpeedVal" style="color: #b45309;">0 км/ч</span>
+              </div>
+              <div class="trip-metric-card">
+                <span class="trip-metric-label">🚗 Пройдено</span>
+                <span class="trip-metric-val" id="gpsCoveredDist" style="color: #047857;">0.0 км</span>
+              </div>
+              <div class="trip-metric-card">
+                <span class="trip-metric-label">🏁 До финиша</span>
+                <span class="trip-metric-val" id="gpsRemainingDist" style="color: #0284c7;">507 км</span>
+              </div>
+              <div class="trip-metric-card">
+                <span class="trip-metric-label">⏳ Прибытие (ETA)</span>
+                <span class="trip-metric-val" id="gpsEtaVal" style="color: #4338ca;">—</span>
+              </div>
+            </div>
+
+            <div id="gpsStatusMessage" style="font-size: 12px; color: #64748b; margin-top: 6px; padding: 4px 8px; background: #f8fafc; border-radius: 6px; border: 1px solid #e2e8f0;">
+              📡 Ожидание первого сигнала GPS от смартфона...
+            </div>
+
+            <div style="display: flex; gap: 8px; margin-top: 10px;">
+              <button type="button" id="btnCenterCar" class="secondary-button" style="flex: 1; font-weight: 700; font-size: 13px; padding: 10px;">
+                🎯 Центрировать
+              </button>
+              
+            <div style="display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap;">
+              <button type="button" id="btnShareRouteLive" class="secondary-button" style="flex: 1; font-size: 12px; padding: 8px 10px; font-weight: 700;">
+                🔗 Поделиться маршрутом
+              </button>
+              <button type="button" id="btnNotifyRelativeLive" class="secondary-button" style="flex: 1; font-size: 12px; padding: 8px 10px; font-weight: 700; color: #047857; border-color: #a7f3d0; background: #ecfdf5;">
+                📲 Сообщить близкому
+              </button>
+            </div>
+            <button type="button" id="btnEmergencySos" class="primary-button" style="width: 100%; margin-top: 8px; font-size: 13px; padding: 10px; font-weight: 800; background: #dc2626; border-color: #b91c1c;">
+              🆘 Мне нужна помощь (SOS 112)
+            </button>
+            <button type="button" id="btnStopTrip" class="secondary-button" style="flex: 1; font-weight: 700; font-size: 13px; padding: 10px; color: #dc2626; border-color: #fca5a5;">
+                🛑 Завершить поездку
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- МОДАЛЬНОЕ ОКНО ДЕТАЛЬНОЙ КАРТОЧКИ ТОЧКИ ИНТЕРЕСА (POI CARD) -->
+        <div id="poiDetailsModal" class="poi-details-modal" style="display: none;">
+          <div class="poi-card-content">
+            <button type="button" id="btnClosePoiDetails" class="poi-card-close-btn">&times;</button>
+            <div class="poi-photo-box" id="poiPhotoContainer">
+              <img id="poiCardPhoto" src="" alt="Фото заведения" />
+              <span class="poi-category-badge" id="poiCategoryBadge">☕ Кафе</span>
+            </div>
+            <div class="poi-info-body">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 4px;">
+                <h3 id="poiCardName" style="margin: 0; font-size: 17px; color: #0f172a; font-weight: 800;">Название</h3>
+                <span id="poiCardRating" style="background: #fef3c7; color: #b45309; font-weight: 800; font-size: 12px; padding: 2px 8px; border-radius: 6px; white-space: nowrap;">⭐ 4.9</span>
+              </div>
+              <div id="poiDistanceFromRoute" style="margin: 4px 0; font-size: 12px; color: #0284c7; font-weight: 700;"></div>
+              <div id="poiDistanceFromUser" style="margin: 6px 0; font-size: 12px; color: #059669; font-weight: 700;"></div>
+            <div id="poiCardAddress" style="font-size: 12px; color: #64748b; margin-bottom: 8px;">📍 Адрес</div>
+              
+              <div id="poiCardPriceBox" style="background: #ecfdf5; color: #047857; font-weight: 800; font-size: 13px; padding: 6px 10px; border-radius: 8px; margin-bottom: 8px;">
+                💰 Средний чек: 350 сом
+              </div>
+
+              <p id="poiCardDesc" style="font-size: 13px; color: #334155; line-height: 1.4; margin-bottom: 10px;">Описание</p>
+              
+              <div class="poi-tags-list" id="poiCardFeatures"></div>
+              <button type="button" id="btnDetourToPoi" class="primary-button" style="width: 100%; margin-top: 10px; padding: 10px; font-size: 13px; font-weight: 700; background: #059669;">🚗 Заехать сюда (проложить объезд)</button>
+              <button type="button" id="btnRouteToPoi" class="primary-button" style="width: 100%; margin-top: 14px; padding: 10px; font-size: 13px; font-weight: 700;">🛣️ Поехать сюда</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- МОДАЛЬНОЕ ОКНО ОТЗЫВОВ И ОЦЕНОК (ДЛЯ ВОДИТЕЛЕЙ И ПРИЛОЖЕНИЯ) -->
+    <div id="reviewsModal" class="modal-overlay" style="display: none; z-index: 3400;">
+      <div class="modal-content" style="max-width: 480px; max-height: 85vh; display: flex; flex-direction: column;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <div>
+            <h3 style="margin: 0; font-size: 18px;" id="reviewsModalTitle">⭐ Отзывы и оценки</h3>
+            <div style="font-size: 13px; color: #64748b;" id="reviewsModalSubtitle">Реальные отзывы пассажиров</div>
+          </div>
+          <button type="button" id="btnCloseReviewsModal" style="background: none; border: none; font-size: 26px; cursor: pointer; color: #94a3b8; line-height: 1;">&times;</button>
+        </div>
+
+        <!-- Форма добавления нового отзыва -->
+        <div id="writeReviewBlock" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;">
+          <div style="font-weight: 700; font-size: 13px; color: #0f172a; margin-bottom: 6px;">Поставьте оценку:</div>
+          <div class="star-rating-box" id="starRatingSelector">
+            <span class="star active" data-rating="1">★</span>
+            <span class="star active" data-rating="2">★</span>
+            <span class="star active" data-rating="3">★</span>
+            <span class="star active" data-rating="4">★</span>
+            <span class="star active" data-rating="5">★</span>
+            <span style="font-size: 14px; font-weight: 800; color: #0f172a; margin-left: 8px;" id="selectedStarValue">5 из 5</span>
+          </div>
+          <input type="hidden" id="reviewRatingInput" value="5" />
+          <input type="hidden" id="reviewTargetType" value="driver" />
+          <input type="hidden" id="reviewTargetId" value="" />
+          <input type="hidden" id="reviewTargetName" value="" />
+
+          <textarea id="reviewTextInput" rows="2" placeholder="Напишите комментарий о поездке или водителе..." style="width: 100%; margin-top: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 13px;" maxlength="500"></textarea>
+          <button type="button" id="btnSubmitReview" class="primary-button small" style="width: 100%; margin-top: 8px; font-weight: 700;">
+            ⭐ Оставить отзыв
+          </button>
+        </div>
+
+        <div style="font-weight: 800; font-size: 14px; color: #1e293b; margin-bottom: 8px;">История отзывов:</div>
+        <div id="reviewsListContainer" style="overflow-y: auto; flex: 1; min-height: 120px;"></div>
+      </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО «ПРИГЛАСИ ДРУГА» (РЕФЕРАЛЬНАЯ ПРОГРАММА) -->
+    <div id="referralModal" class="modal-overlay" style="display: none; z-index: 3300;">
+      <div class="modal-content" style="max-width: 440px; text-align: center;">
+        <div style="display: flex; justify-content: flex-end;">
+          <button type="button" id="btnCloseReferralModal" style="background: none; border: none; font-size: 26px; cursor: pointer; color: #94a3b8; line-height: 1;">&times;</button>
+        </div>
+        <div style="font-size: 42px; margin-bottom: 6px;">🎁</div>
+        <h3 style="margin: 0 0 6px; font-size: 20px;">Пригласи друга — получи поездку!</h3>
+        <p style="color: #475569; font-size: 13px; line-height: 1.5; margin-bottom: 14px;">
+          Отправьте ссылку другу-водителю. Когда он зарегистрируется и создаст поездку, <b>вы получите 1 бесплатную публикацию</b>!
+        </p>
+
+        <div class="referral-box">
+          <div style="font-size: 12px; font-weight: 800; text-transform: uppercase; color: #047857; letter-spacing: 0.5px;">Ваш персональный код:</div>
+          <div style="font-size: 24px; font-weight: 900; color: #065f46; letter-spacing: 2px; margin: 4px 0;" id="referralUserCode">NP777</div>
+          <div class="referral-link-input-group">
+            <input type="text" id="referralLinkInput" readonly value="" />
+            <button type="button" id="btnCopyReferralLink" class="primary-button small" style="white-space: nowrap; font-weight: 700;">📋 Копия</button>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 8px; margin-top: 10px;">
+          <button type="button" id="btnShareReferralWa" class="primary-button" style="flex: 1; background: #25D366; border-color: #25D366; font-size: 13px; font-weight: 700;">
+            💬 WhatsApp
+          </button>
+          <button type="button" id="btnShareReferralTg" class="primary-button" style="flex: 1; background: #229ED9; border-color: #229ED9; font-size: 13px; font-weight: 700;">
+            ✈️ Telegram
+          </button>
+        </div>
+
+        <div style="margin-top: 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; text-align: left; font-size: 12px; color: #64748b;">
+          💡 <b>Правило:</b> 1 человек может использовать приглашение только один раз. Бонусы начисляются мгновенно и никогда не сгорают!
+        </div>
+      </div>
+    </div>
+
+    <nav id="bottomNav" class="mobile-bottom-nav" aria-label="Мобильная навигация">
+      <button type="button" class="bottom-nav-item active" data-page="home">
+        <span class="bottom-nav-icon">🏠</span>
+        <span class="bottom-nav-label" id="bnavLabelHome">Главная</span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-page="rides">
+        <span class="bottom-nav-icon">🚗</span>
+        <span class="bottom-nav-label" id="bnavLabelRides">Водители</span>
+      </button>
+      
+      <button type="button" class="bottom-nav-item" data-page="messages" id="bottomNavMessagesBtn">
+        <span class="bottom-nav-icon" style="position: relative;">
+          💬
+          <span id="bottomNavMessageBadge" class="notification-badge" style="display: none; position: absolute; top: -5px; right: -8px; font-size: 10px; padding: 2px 5px; min-width: 16px;">0</span>
+        </span>
+        <span class="bottom-nav-label" id="bnavLabelMessages">Сообщения</span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-page="safety">
+        <span class="bottom-nav-icon">🛡️</span>
+        <span class="bottom-nav-label" id="bnavLabelSafety">Безопасность</span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-page="profile" id="bottomNavProfileBtn">
+        <span class="bottom-nav-icon">👤</span>
+        <span class="bottom-nav-label" id="bnavLabelProfile">Профиль</span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-page="admin" id="bottomNavAdminBtn" style="display: none;">
+        <span class="bottom-nav-icon">👑</span>
+        <span class="bottom-nav-label" style="color: #dc2626; font-weight: 700;" id="bnavLabelAdmin">Админ</span>
+      </button>
+    </nav>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    <script src="script.js?v=20261201_0047"></script>
+  
+    <!-- МОДАЛЬНОЕ ОКНО: СООБЩИТЬ О ПРОПАЖЕ СВЯЗИ -->
+    <div id="modalReportCoverage" class="modal-overlay" style="display: none; z-index: 4000;">
+      <div class="modal-card" style="max-width: 400px; padding: 20px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <h3 style="margin: 0; font-size: 17px; display: flex; align-items: center; gap: 8px;">
+            📶 Отметка связи на дороге
+          </h3>
+          <button type="button" class="close-modal-btn" id="btnCloseCoverageModal">✕</button>
+        </div>
+        <p style="font-size: 12px; color: #64748b; margin-bottom: 14px;">
+          Сообщите о качестве связи в текущем месте, чтобы предупредить других водителей и пассажиров Кыргызстана.
+        </p>
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label style="font-size: 12px; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">Мобильный оператор</label>
+          <select id="repOperator" class="input-field" style="width: 100%; padding: 8px; border-radius: 8px; border: 1px solid #cbd5e1;">
+            <option value="Все операторы">Все операторы (нет сигнала вообще)</option>
+            <option value="Mega">Mega (MegaCom)</option>
+            <option value="O!">O! (О!)</option>
+            <option value="Beeline">Beeline</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label style="font-size: 12px; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">Уровень сигнала</label>
+          <select id="repSignalLevel" class="input-field" style="width: 100%; padding: 8px; border-radius: 8px; border: 1px solid #cbd5e1;">
+            <option value="nosignal">🔴 Нет сети (0 палочек / Поиск сети)</option>
+            <option value="weak">🟡 Слабый сигнал (1-2 палочки, интернет не работает)</option>
+            <option value="intermittent">🟠 Нестабильная связь (периодические обрывы)</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom: 16px;">
+          
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label style="font-size: 12px; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">Причина / Особенность местности</label>
+          <select id="repCause" class="input-field" style="width: 100%; padding: 8px; border-radius: 8px; border: 1px solid #cbd5e1;">
+            <option value="Тоннель">Тоннель в скале</option>
+            <option value="Высокогорный перевал">Высокогорный перевал</option>
+            <option value="Глубокое ущелье / каньон">Глубокое ущелье / каньон</option>
+            <option value="Скальный массив">Скальный массив / закрытый поворот</option>
+            <option value="Удаленная зона между селами">Удаленный участок между селами</option>
+          </select>
+        </div>
+        <div id="repCoordsBadge" style="font-size: 11px; color: #059669; font-weight: 700; margin-bottom: 12px;">
+          📍 Координаты точки: определяются по GPS...
+        </div>
+        <label style="font-size: 12px; font-weight: 700; color: #334155; display: block; margin-bottom: 4px;">Ориентир или комментарий</label>
+          <input type="text" id="repLocationDesc" class="input-field" placeholder="Например: перевал, ущелье, перед селом..." style="width: 100%; padding: 8px; border-radius: 8px; border: 1px solid #cbd5e1;" />
+        </div>
+        <button type="button" id="btnSubmitCoverageReport" class="primary-button" style="width: 100%; padding: 10px; font-weight: 700;">
+          ✅ Сохранить отметку на карте
+        </button>
+      </div>
+    </div>
+  
+    <!-- МОДАЛЬНОЕ ОКНО ЭКСТРЕННОЙ ПОМОЩИ (SOS) -->
+    <div id="sosEmergencyModal" class="modal-overlay" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 999999; align-items: center; justify-content: center; padding: 16px;">
+      <div style="background: white; border-radius: 20px; max-width: 480px; width: 100%; padding: 22px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); border: 2px solid #ef4444; max-height: 90vh; overflow-y: auto;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+          <h2 style="margin: 0; font-size: 19px; color: #b91c1c; display: flex; align-items: center; gap: 8px;">
+            <span>🆘</span> Экстренная помощь (SOS)
+          </h2>
+          <button type="button" id="btnCloseSosModal" style="background: none; border: none; font-size: 24px; cursor: pointer; color: #64748b; line-height: 1;">✕</button>
+        </div>
+        <p style="font-size: 13px; color: #475569; margin-bottom: 14px; line-height: 1.5;">
+          Если вашей безопасности или здоровью угрожает опасность, свяжитесь со службами спасения Кыргызстана в 1 клик:
+        </p>
+
+        <!-- КНОПКИ ЭКСТРЕННЫХ СЛУЖБ -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;">
+          <a href="tel:112" class="primary-button" style="background: #dc2626; text-decoration: none; text-align: center; padding: 10px 6px; font-size: 13px; font-weight: 800; display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 12px; color: white;">
+            <span style="font-size: 17px;">🚨 112</span>
+            <span style="font-size: 11px; opacity: 0.95;">Единая служба МЧС</span>
+          </a>
+          <a href="tel:102" class="primary-button" style="background: #1e40af; text-decoration: none; text-align: center; padding: 10px 6px; font-size: 13px; font-weight: 800; display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 12px; color: white;">
+            <span style="font-size: 17px;">👮 102</span>
+            <span style="font-size: 11px; opacity: 0.95;">Милиция КР</span>
+          </a>
+          <a href="tel:103" class="primary-button" style="background: #059669; text-decoration: none; text-align: center; padding: 10px 6px; font-size: 13px; font-weight: 800; display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 12px; color: white;">
+            <span style="font-size: 17px;">🚑 103</span>
+            <span style="font-size: 11px; opacity: 0.95;">Скорая помощь</span>
+          </a>
+          <a href="tel:101" class="primary-button" style="background: #ea580c; text-decoration: none; text-align: center; padding: 10px 6px; font-size: 13px; font-weight: 800; display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 12px; color: white;">
+            <span style="font-size: 17px;">🚒 101</span>
+            <span style="font-size: 11px; opacity: 0.95;">Пожарная служба</span>
+          </a>
+        </div>
+
+        <!-- ТЕКУЩИЕ КООРДИНАТЫ -->
+        <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px; padding: 12px; margin-bottom: 14px;">
+          <div style="font-size: 11.5px; font-weight: 700; color: #475569; text-transform: uppercase; margin-bottom: 4px;">
+            📍 Ваши текущие GPS-координаты:
+          </div>
+          <div id="sosGpsCoords" style="font-family: monospace; font-size: 14px; font-weight: 800; color: #0f172a; margin-bottom: 8px;">
+            Определение координат...
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" id="btnCopySosCoords" class="secondary-button small" style="flex: 1; font-size: 12px; padding: 6px 10px;">
+              📋 Скопировать
+            </button>
+            <button type="button" id="btnSendSosWa" class="secondary-button small" style="flex: 1; font-size: 12px; padding: 6px 10px; color: #059669; border-color: #a7f3d0; background: #ecfdf5;">
+              📲 В WhatsApp
+            </button>
+          </div>
+        </div>
+
+        <!-- СООБЩИТЬ О ПРОБЛЕМЕ В СЛУЖБУ ПОДДЕРЖКИ -->
+        <div style="border-top: 1px solid #e2e8f0; padding-top: 12px;">
+          <strong style="font-size: 13px; color: #1e293b; display: block; margin-bottom: 6px;">📢 Сообщить о проблеме в службу поддержки NurPoput</strong>
+          <textarea id="sosProblemText" rows="2" placeholder="Опишите ситуацию: поломка авто на перевале, конфликт, нужен эвакуатор..." style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 12.5px; margin-bottom: 8px; resize: none;"></textarea>
+          <button type="button" id="btnSendSosProblem" class="secondary-button full-width" style="font-size: 12.5px; font-weight: 700; padding: 8px;">
+            Отправить в службу поддержки
+          </button>
+        </div>
+      </div>
+    </div>
+  
+</body>
+</html>
