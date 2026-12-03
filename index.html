@@ -10,12 +10,10 @@
     />
     <meta name="google-site-verification" content="BPMSRg2RDhSEuAykuu0m6Jr7ENwvC58Sxxu9X6LpdR8" />
     <title>NurPoput — вместе выгоднее</title>
-    <link rel="stylesheet" href="style.css?v=20261201_0047" />
-    <!-- Leaflet Interactive Map Engine -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <!-- 2GIS MapGL API -->
-    <script src="https://mapgl.2gis.com/api/js/v1"></script>
+    <link rel="stylesheet" href="style.css?v=20261203_2130" />
+    <!-- Leaflet Interactive Map Engine (Local Bundled for Android & Offline Reliability) -->
+    <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+    <script src="vendor/leaflet/leaflet.js"></script>
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
     <link rel="icon" type="image/svg+xml" href="/icon-192.svg" />
@@ -109,9 +107,9 @@
         </div>
       </div>
 
-      <!-- 🔔 ИКОНКА УВЕДОМЛЕНИЙ СВЕРХУ -->
+      <!-- ИКОНКА УВЕДОМЛЕНИЙ СВЕРХУ -->
       <button type="button" class="header-icon-btn" id="headerNotificationsBtn" title="Уведомления" onclick="showPage('myNotifications')">
-        <span>🔔</span>
+        <svg class="ui-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
         <span id="headerNotificationBadge" class="notification-badge" style="display: none;">0</span>
       </button>
 
@@ -121,20 +119,34 @@
 
       <nav id="navigation" class="navigation">
         <button class="nav-link" data-page="home">Главная</button>
-        <button class="nav-link" data-page="rides">🚗 Водители</button>
-        <button class="nav-link" data-page="publish">🚗 Опубликовать поездку</button>
-        <button class="nav-link" data-page="parcels">Посылки</button>
-        <button class="nav-link" data-page="safety">Безопасность</button>
-        <button class="nav-link" id="navGisMapBtn" style="color: var(--green); font-weight: 700;">
-            🗺️ Карта дорог
-          </button>
+        <button class="nav-link" data-page="rides">
+          <svg class="ui-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>
+          <span class="btn-label">Водители</span>
+        </button>
+        <button class="nav-link" data-page="publish">
+          <svg class="ui-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
+          <span class="btn-label">Опубликовать поездку</span>
+        </button>
+        <button class="nav-link" data-page="parcels">
+          <svg class="ui-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          <span class="btn-label">Посылки</span>
+        </button>
+        <button class="nav-link" data-page="safety">
+          <svg class="ui-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span class="btn-label">Безопасность</span>
+        </button>
+        <button class="nav-link nav-map-highlight" id="navGisMapBtn">
+          <svg class="ui-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+          <span class="btn-label">Карта дорог</span>
+        </button>
         <button
           id="messagesButton"
           class="nav-link"
           data-page="messages"
           hidden
         >
-          💬 Сообщения
+          <svg class="ui-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span class="btn-label">Сообщения</span>
           <span id="messageBadge" class="notification-badge" hidden>0</span>
         </button>
         <button
@@ -143,7 +155,8 @@
           data-page="profile"
           hidden
         >
-          🔔 Уведомления
+          <svg class="ui-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span class="btn-label">Уведомления</span>
           <span id="notificationBadge" class="notification-badge" hidden
             >0</span
           >
@@ -169,7 +182,7 @@
       <section id="homePage" class="page active">
         <div class="hero">
           <div class="hero-content">
-            <span class="badge" id="heroBadge">🇰🇬 Создано для Кыргызстана</span>
+            <span class="badge" id="heroBadge">Сервис поездок по Кыргызстану</span>
             <h1 id="heroTitle">Дорога становится<br /><span>ближе вместе</span></h1>
             <p id="heroDesc">
               Находи попутчиков, делись поездками и отправляй посылки между
@@ -177,29 +190,28 @@
             </p>
 
             <div class="hero-buttons">
-              <button class="primary-button" data-page="rides" id="heroFindBtn" style="white-space: nowrap;">
-                🔍 Найти машину
+              <button class="primary-button hero-action-btn" data-page="rides" id="heroFindBtn">
+                <svg class="ui-svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <span class="btn-label">Найти машину</span>
               </button>
-              <button class="secondary-button" data-page="publish" id="heroPublishBtn" style="white-space: nowrap;">
-                🚗 Опубликовать поездку
+              <button class="secondary-button hero-action-btn" data-page="publish" id="heroPublishBtn">
+                <svg class="ui-svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
+                <span class="btn-label">Опубликовать поездку</span>
               </button>
-              <button class="secondary-button" data-page="parcels" id="heroParcelBtn" style="white-space: nowrap;">
-                📦 Отправить посылку
+              <button class="secondary-button hero-action-btn" data-page="parcels" id="heroParcelBtn">
+                <svg class="ui-svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+                <span class="btn-label">Отправить посылку</span>
               </button>
-              <button
-              type="button"
-              class="secondary-button hero-map-btn"
-              id="heroMapBtn"
-              style="white-space: nowrap; border-color: var(--green); color: var(--green); font-weight: 700;"
-            >
-              🗺️ Интерактивная карта
-            </button>
+              <button type="button" class="secondary-button hero-action-btn hero-map-btn" id="heroMapBtn">
+                <svg class="ui-svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+                <span class="btn-label">Интерактивная карта</span>
+              </button>
             </div>
 
             <div class="hero-note">
-              <span>✓ Удобный поиск</span>
-              <span>✓ Цены в сомах</span>
-              <span>✓ Поездки по Кыргызстану</span>
+              <span>Удобный поиск</span>
+              <span>Цены в сомах</span>
+              <span>Поездки по Кыргызстану</span>
             </div>
           </div>
 
@@ -208,48 +220,57 @@
 
         <!-- БЫСТРЫЙ ПОИСК МАРШРУТОВ ПРЯМО НА ГЛАВНОЙ СТРАНИЦЕ -->
         <div class="home-search-card">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
-            <h2 id="homeSearchHeading" style="margin: 0; font-size: 20px;">🔍 Найти подходящую машину</h2>
-            <span style="font-size: 13px; color: var(--green); font-weight: 700; background: #ecfdf5; padding: 4px 10px; border-radius: 8px; border: 1px solid #a7f3d0;">
-              ✓ Пассажирам бесплатно
-            </span>
+          <div class="home-search-top-row">
+            <h2 id="homeSearchHeading" class="home-search-heading">
+              <svg class="ui-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <span class="btn-label">Найти подходящую машину</span>
+            </h2>
+            <div class="home-search-top-actions">
+              <button type="button" class="secondary-button btn-home-map-shortcut" id="btnHomeSearchMap">
+                <svg class="ui-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+                <span class="btn-label">Интерактивная карта</span>
+              </button>
+              <span class="home-free-pill">
+                Пассажирам бесплатно
+              </span>
+            </div>
           </div>
 
           <!-- КАТЕГОРИИ ПОЕЗДОК НА ГЛАВНОЙ СТРАНИЦЕ -->
           <div class="trip-categories-bar">
             <button type="button" class="category-pill-btn active" id="catBtnAll" onclick="setCategoryFilter('all')">
-              🚗 Водители (поездки)
+              <svg class="ui-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>
+              <span class="btn-label">Водители (поездки)</span>
             </button>
-            <button type="button" class="category-pill-btn" id="catBtnPassengers" onclick="showPage('passengers')" style="font-weight: 700; color: #047857; background: #ecfdf5; border-color: #a7f3d0;">
-              🙋 Пассажиры (ищут машину)
+            <button type="button" class="category-pill-btn" id="catBtnPassengers" onclick="showPage('passengers')">
+              <svg class="ui-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span class="btn-label">Пассажиры (ищут машину)</span>
             </button>
             <button type="button" class="category-pill-btn category-women-btn" id="catBtnWomen" onclick="setCategoryFilter('women')">
-              🌸 Женские поездки (Айымдар үчүн)
-            </button>
-            <button type="button" class="category-pill-btn" id="catBtnParcels" onclick="showPage('parcels')">
-              📦 Передать посылку
+              <svg class="ui-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z"/><path d="M12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/></svg>
+              <span class="btn-label">Женские поездки (Айымдар үчүн)</span>
             </button>
           </div>
 
           <form id="homeSearchForm" class="home-search-grid" style="grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));">
             <div>
-              <label for="homeSearchFrom" id="lblHomeFrom">📍 Откуда</label>
+              <label for="homeSearchFrom" id="lblHomeFrom">Откуда</label>
               <select id="homeSearchFrom" required></select>
             </div>
             <div>
-              <label for="homeSearchTo" id="lblHomeTo">🏁 Куда</label>
+              <label for="homeSearchTo" id="lblHomeTo">Куда</label>
               <select id="homeSearchTo" required></select>
             </div>
             <div>
-              <label for="homeSearchDate" id="lblHomeDate">📅 Дата поездки</label>
+              <label for="homeSearchDate" id="lblHomeDate">Дата поездки</label>
               <input id="homeSearchDate" type="date" />
             </div>
             <div>
-              <label for="homeSearchTime" id="lblHomeTime">⏰ Время</label>
+              <label for="homeSearchTime" id="lblHomeTime">Время</label>
               <input id="homeSearchTime" type="time" title="Желаемое время отправления" />
             </div>
             <div>
-              <label for="homeSearchPassengers" id="lblHomePassengers">💺 Мест</label>
+              <label for="homeSearchPassengers" id="lblHomePassengers">Мест</label>
               <select id="homeSearchPassengers">
                 <option value="1">1 место</option>
                 <option value="2">2 места</option>
@@ -269,12 +290,12 @@
                 Все
               </button>
             </div>
-                        <div class="home-women-filter-wrap">
+            <div class="home-women-filter-wrap">
               <label class="home-women-filter-box" for="homeSearchWomenOnly">
                 <input type="checkbox" id="homeSearchWomenOnly" class="home-women-filter-checkbox" />
                 <div class="home-women-filter-info">
                   <div class="home-women-filter-header">
-                    <span class="home-women-filter-title">🌸 Только женские поездки</span>
+                    <span class="home-women-filter-title">Только женские поездки</span>
                     <span class="home-women-filter-badge">Айымдар үчүн</span>
                   </div>
                   <span class="home-women-filter-note">Водитель и пассажиры — только женщины</span>
@@ -284,29 +305,34 @@
         </div>
 
         
-        <!-- ВЫГОДНЫЕ ПОЕЗДКИ С 🚀 -->
+        <!-- ВЫГОДНЫЕ ПОЕЗДКИ -->
         <div id="homeVipSection" class="home-vip-container" style="display: none; max-width: 1060px; margin: 0 auto 30px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
             <div style="display: flex; align-items: center; gap: 8px;">
-              <span style="font-size: 22px;">🚀</span>
-              <h2 style="margin: 0; font-size: 20px; color: #b45309;" id="homeVipHeading">Выгодные поездки</h2>
-              <span style="background: #fef3c7; color: #b45309; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 6px; border: 1px solid #fde68a;">В топе</span>
+              <h2 style="margin: 0; font-size: 20px; color: #0f172a;" id="homeVipHeading">Выгодные поездки</h2>
+              <span style="background: #ecfdf5; color: #047857; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; border: 1px solid #a7f3d0;">VIP</span>
             </div>
             <button class="text-button" data-page="rides" style="font-weight: 700;">Все поездки →</button>
           </div>
           <div id="homeVipList" class="cards-stream" style="margin-bottom: 0;"></div>
         </div>
 
-        <!-- ПЕРЕКЛЮЧАТЕЛЬ: ДОСТУПНЫЕ ПОЕЗДКИ И ЗАКАЗЫ НА ПОСЫЛКИ -->
-        <div class="home-tabs" style="display: flex; gap: 8px; margin-bottom: 16px;">
-          <button type="button" class="home-tab-btn active" id="tabHomeRides" data-home-tab="rides" style="flex: 1; text-align: center; white-space: nowrap;">
-            🚗 Водители (<span id="homeRidesCount">0</span>)
+        <!-- ПЕРЕКЛЮЧАТЕЛЬ: ВОДИТЕЛИ, ПАССАЖИРЫ, ПОСЫЛКИ -->
+        <div class="home-tabs">
+          <button type="button" class="home-tab-btn active" id="tabHomeRides" data-home-tab="rides">
+            <svg class="ui-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>
+            <span class="btn-label">Водители</span>
+            <span class="tab-count-pill">(<span id="homeRidesCount">0</span>)</span>
           </button>
-          <button type="button" class="home-tab-btn" id="tabHomePassengers" data-home-tab="passengers" style="flex: 1; text-align: center; white-space: nowrap;">
-            🙋 Пассажиры (<span id="homePassengersCount">0</span>)
+          <button type="button" class="home-tab-btn" id="tabHomePassengers" data-home-tab="passengers">
+            <svg class="ui-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            <span class="btn-label">Пассажиры</span>
+            <span class="tab-count-pill">(<span id="homePassengersCount">0</span>)</span>
           </button>
-          <button type="button" class="home-tab-btn" id="tabHomeParcels" data-home-tab="parcels" style="flex: 1; text-align: center; white-space: nowrap;">
-            📦 Посылки (<span id="homeParcelsCount">0</span>)
+          <button type="button" class="home-tab-btn" id="tabHomeParcels" data-home-tab="parcels">
+            <svg class="ui-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+            <span class="btn-label">Посылки</span>
+            <span class="tab-count-pill">(<span id="homeParcelsCount">0</span>)</span>
           </button>
         </div>
 
@@ -346,31 +372,29 @@
 
         <div class="feature-grid">
           <article class="feature-card">
-            <div class="feature-icon green">🔎</div>
+            <div class="feature-icon green">
+              <svg class="ui-svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            </div>
             <h3>Найти машину</h3>
             <p>Выбирай подходящие поездки, проверенных водителей и бронируй удобные места.</p>
             <button class="text-button" data-page="find">Найти машину →</button>
           </article>
 
           <article class="feature-card">
-            <div class="feature-icon blue">🚗</div>
-            <h3>Опубликовать поездку</h3>
-            <p>Укажи марку, модель, цвет, гос. номер авто и цену. VIP-поездки находят клиентов быстрее.</p>
-            <button class="text-button" data-page="publish">
-              Опубликовать поездку →
-            </button>
+            <div class="feature-icon green">
+              <svg class="ui-svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+            </div>
+            <h3>Интерактивная карта</h3>
+            <p>Смотри маршруты по Кыргызстану, время в пути, АЗС и участки сотовой связи.</p>
+            <button type="button" class="text-button" onclick="openGisMap('Бишкек', 'Ош')">Открыть карту →</button>
           </article>
 
           <article class="feature-card">
-            <div class="feature-icon orange">📦</div>
-            <h3>Отправить посылку</h3>
-            <p>Найди подходящий маршрут для отправки вещей.</p>
-            <button class="text-button" data-page="parcels">Подробнее →</button>
-          </article>
-          <article class="feature-card">
-            <div class="feature-icon purple">🛡️</div>
+            <div class="feature-icon green">
+              <svg class="ui-svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
             <h3>Безопасность</h3>
-            <p>Узнай, как безопаснее пользоваться сервисом.</p>
+            <p>Узнай, как безопаснее пользоваться сервисом и делиться маршрутом.</p>
             <button class="text-button" data-page="safety">Правила →</button>
           </article>
         </div>
@@ -2610,31 +2634,41 @@
 
     <nav id="bottomNav" class="mobile-bottom-nav" aria-label="Мобильная навигация">
       <button type="button" class="bottom-nav-item active" data-page="home">
-        <span class="bottom-nav-icon">🏠</span>
+        <span class="bottom-nav-icon">
+          <svg class="ui-svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </span>
         <span class="bottom-nav-label" id="bnavLabelHome">Главная</span>
       </button>
       <button type="button" class="bottom-nav-item" data-page="rides">
-        <span class="bottom-nav-icon">🚗</span>
+        <span class="bottom-nav-icon">
+          <svg class="ui-svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>
+        </span>
         <span class="bottom-nav-label" id="bnavLabelRides">Водители</span>
       </button>
       
       <button type="button" class="bottom-nav-item" data-page="messages" id="bottomNavMessagesBtn">
         <span class="bottom-nav-icon" style="position: relative;">
-          💬
+          <svg class="ui-svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
           <span id="bottomNavMessageBadge" class="notification-badge" style="display: none; position: absolute; top: -5px; right: -8px; font-size: 10px; padding: 2px 5px; min-width: 16px;">0</span>
         </span>
         <span class="bottom-nav-label" id="bnavLabelMessages">Сообщения</span>
       </button>
       <button type="button" class="bottom-nav-item" data-page="safety">
-        <span class="bottom-nav-icon">🛡️</span>
+        <span class="bottom-nav-icon">
+          <svg class="ui-svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </span>
         <span class="bottom-nav-label" id="bnavLabelSafety">Безопасность</span>
       </button>
       <button type="button" class="bottom-nav-item" data-page="profile" id="bottomNavProfileBtn">
-        <span class="bottom-nav-icon">👤</span>
+        <span class="bottom-nav-icon">
+          <svg class="ui-svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </span>
         <span class="bottom-nav-label" id="bnavLabelProfile">Профиль</span>
       </button>
       <button type="button" class="bottom-nav-item" data-page="admin" id="bottomNavAdminBtn" style="display: none;">
-        <span class="bottom-nav-icon">👑</span>
+        <span class="bottom-nav-icon">
+          <svg class="ui-svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </span>
         <span class="bottom-nav-label" style="color: #dc2626; font-weight: 700;" id="bnavLabelAdmin">Админ</span>
       </button>
     </nav>
@@ -2642,7 +2676,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
-    <script src="script.js?v=20261201_0047"></script>
+    <script src="script.js?v=20261203_2130"></script>
   
     <!-- МОДАЛЬНОЕ ОКНО: СООБЩИТЬ О ПРОПАЖЕ СВЯЗИ -->
     <div id="modalReportCoverage" class="modal-overlay" style="display: none; z-index: 4000;">

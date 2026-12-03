@@ -1,10 +1,12 @@
-const CACHE_NAME = "nurpoput-v33";
+const CACHE_NAME = "nurpoput-v34";
 const OFFLINE_URL = '/offline.html';
 const ASSETS = [
   '/',
-  '/index.html?v=20261201_0047',
-  '/style.css?v=20261201_0047',
-  '/script.js?v=20261201_0047',
+  '/index.html?v=20261203_2130',
+  '/style.css?v=20261203_2130',
+  '/script.js?v=20261203_2130',
+  '/vendor/leaflet/leaflet.css',
+  '/vendor/leaflet/leaflet.js',
   '/manifest.json',
   '/offline.html',
   '/apple-touch-icon.png',

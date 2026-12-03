@@ -1121,13 +1121,22 @@ const CloudSync = {
             typeof ex.balance === "number" ? ex.balance : (Number(ex.balance) || 0),
             typeof u.balance === "number" ? u.balance : (Number(u.balance) || 0)
           );
-          const safeFreeRides = (ex.freeRidesLeft !== undefined) ? ex.freeRidesLeft : ((u.freeRidesLeft !== undefined) ? u.freeRidesLeft : 3);
+          const mergedBonus = Math.max(Number(ex.bonusFreeRides || 0), Number(u.bonusFreeRides || 0));
+          const usedEx = ex.freeRidesUsed !== undefined
+            ? Number(ex.freeRidesUsed)
+            : (ex.freeRidesLeft !== undefined ? Math.max(0, 3 + Number(ex.bonusFreeRides || 0) - Number(ex.freeRidesLeft)) : 0);
+          const usedU = u.freeRidesUsed !== undefined
+            ? Number(u.freeRidesUsed)
+            : (u.freeRidesLeft !== undefined ? Math.max(0, 3 + Number(u.bonusFreeRides || 0) - Number(u.freeRidesLeft)) : 0);
+          const mergedUsed = Math.max(0, usedEx, usedU);
+          const safeFreeRides = Math.max(0, 3 + mergedBonus - mergedUsed);
           userMap.set(matchKey, {
             ...u,
             ...ex,
             balance: mergedBalance,
+            bonusFreeRides: mergedBonus,
+            freeRidesUsed: mergedUsed,
             freeRidesLeft: safeFreeRides,
-            freeRidesUsed: Math.max(ex.freeRidesUsed || 0, u.freeRidesUsed || 0),
             driverVerified: Boolean(ex.driverVerified || u.driverVerified),
             driverStatus: (ex.driverStatus === "verified" || u.driverStatus === "verified") ? "verified" : (ex.driverStatus || u.driverStatus || "unverified")
           });
@@ -1263,17 +1272,22 @@ const CloudSync = {
         localMessages.forEach(m => msgMap.set(Number(m.id), m));
 
         let hasNewIncomingMsg = false;
+        const userBookings = LocalDB.get("bookings", []);
+        const currentRides = LocalDB.get("rides", []);
         remoteMessages.forEach(rm => {
           if (!msgMap.has(Number(rm.id))) {
             msgMap.set(Number(rm.id), rm);
             if (currentUser && String(rm.senderId) !== String(currentUser.id)) {
-              const userBookings = LocalDB.get("bookings", []);
               const b = userBookings.find(bk => Number(bk.id) === Number(rm.bookingId));
-              const isMine = (b && (String(b.passengerId) === String(currentUser.id) || String(b.driverId) === String(currentUser.id))) ||
-                             (rm.recipientId && String(rm.recipientId) === String(currentUser.id));
+              const bRide = b ? currentRides.find(r => Number(r.id) === Number(b.rideId)) : null;
+              const isMine = (b && (
+                String(b.passengerId) === String(currentUser.id) ||
+                String(b.driverId) === String(currentUser.id) ||
+                (bRide && String(bRide.driverId) === String(currentUser.id))
+              )) || (rm.recipientId && String(rm.recipientId) === String(currentUser.id));
               if (isMine) {
                 hasNewIncomingMsg = true;
-                showToast("💬 " + (rm.senderName || "Собеседник") + ": " + (rm.body ? (rm.body.length > 40 ? rm.body.slice(0, 40) + "..." : rm.body) : "Новое сообщение"));
+                showToast((rm.senderName || "Собеседник") + ": " + (rm.body ? (rm.body.length > 40 ? rm.body.slice(0, 40) + "..." : rm.body) : "Новое сообщение"));
               }
             }
           }
@@ -1282,12 +1296,52 @@ const CloudSync = {
         if (hasNewIncomingMsg) {
           if (typeof refreshChat === "function" && typeof currentChatBookingId !== "undefined" && currentChatBookingId) {
             refreshChat();
+          } else if (typeof loadMessagesPage === "function" && typeof currentPage !== "undefined" && currentPage === "messages") {
+            loadMessagesPage();
           }
           if (typeof refreshBadges === "function") refreshBadges();
         }
       }
 
-      // 8. Заявки пассажиров (Ride Requests - «Ищу машину»)
+      // 7b. Уведомления (Notifications) - синхронизация между устройствами
+      const remoteNotifs = Array.isArray(cloudData.notifications) ? cloudData.notifications : [];
+      if (remoteNotifs.length > 0) {
+        const localNotifs = LocalDB.get("notifications", []);
+        const notifMap = new Map();
+        localNotifs.forEach(n => notifMap.set(Number(n.id), n));
+
+        let hasNewNotif = false;
+        remoteNotifs.forEach(rn => {
+          const ex = notifMap.get(Number(rn.id));
+          if (!ex) {
+            notifMap.set(Number(rn.id), rn);
+            if (currentUser && !rn.read && (
+              !rn.userId ||
+              String(rn.userId) === String(currentUser.id) ||
+              (currentUser.phone && rn.passengerPhone && rn.passengerPhone.replace(/\D/g, "") === currentUser.phone.replace(/\D/g, ""))
+            )) {
+              hasNewNotif = true;
+              if (rn.type !== "chat_message") {
+                showToast((rn.title || "Уведомление") + (rn.message ? ": " + rn.message : ""));
+              }
+            }
+          } else {
+            notifMap.set(Number(rn.id), { ...rn, read: Boolean(ex.read || rn.read) });
+          }
+        });
+        const mergedNotifs = Array.from(notifMap.values())
+          .sort((a, b) => Number(b.id) - Number(a.id))
+          .slice(0, 200);
+        LocalDB.set("notifications", mergedNotifs, false);
+        if (hasNewNotif) {
+          if (typeof refreshNotificationBadge === "function") refreshNotificationBadge();
+          if (typeof loadMyNotifications === "function" && typeof currentPage !== "undefined" && currentPage === "profile") {
+            loadMyNotifications();
+          }
+        }
+      }
+
+      // 8. Заявки пассажиров (Ride Requests и Passenger Requests)
       const remoteRideRequests = Array.isArray(cloudData.ride_requests) ? cloudData.ride_requests : [];
       if (remoteRideRequests.length > 0) {
         const localRequests = LocalDB.get("ride_requests", []);
@@ -1301,6 +1355,24 @@ const CloudSync = {
           }
         });
         LocalDB.set("ride_requests", Array.from(reqMap.values()), false);
+      }
+
+      const remotePassengerRequests = Array.isArray(cloudData.passenger_requests) ? cloudData.passenger_requests : [];
+      if (remotePassengerRequests.length > 0) {
+        const localPassReqs = LocalDB.get("passenger_requests", []);
+        const passMap = new Map();
+        localPassReqs.forEach(req => passMap.set(Number(req.id), req));
+        remotePassengerRequests.forEach(r => {
+          if (r.status === "deleted") {
+            passMap.delete(Number(r.id));
+          } else {
+            passMap.set(Number(r.id), r);
+          }
+        });
+        LocalDB.set("passenger_requests", Array.from(passMap.values()), false);
+      }
+
+      if (remoteRideRequests.length > 0 || remotePassengerRequests.length > 0) {
         if (typeof loadHomePassengers === "function" && (typeof currentPage === "undefined" || currentPage === "home")) {
           loadHomePassengers();
         }
@@ -1319,20 +1391,33 @@ const CloudSync = {
         updatePassengerMapLiveCar();
       }
 
-      // Обновляем текущий баланс пользователя, если администратор одобрил пополнение
+      // Обновляем текущий баланс и квоты пользователя из объединённого профиля
       if (currentUser) {
         const me = LocalDB.get("users_v3", []).find(u => u.id === currentUser.id);
-        if (me && me.balance !== currentUser.balance) {
-          currentUser.balance = me.balance || 0;
-          LocalDB.set("session_user", currentUser);
-          if (document.getElementById("profileBalanceValue")) {
-            document.getElementById("profileBalanceValue").textContent = currentUser.balance;
+        if (me) {
+          let userChanged = false;
+          if (me.balance !== currentUser.balance) {
+            currentUser.balance = me.balance || 0;
+            userChanged = true;
           }
-          if (document.getElementById("balancePageCurrentVal")) {
-            document.getElementById("balancePageCurrentVal").textContent = currentUser.balance;
+          if (me.freeRidesLeft !== undefined && me.freeRidesLeft !== currentUser.freeRidesLeft) {
+            currentUser.freeRidesLeft = me.freeRidesLeft;
+            userChanged = true;
           }
-          if (document.getElementById("promoCurrentBalance")) {
-            document.getElementById("promoCurrentBalance").textContent = currentUser.balance;
+          if (me.freeRidesUsed !== undefined && me.freeRidesUsed !== currentUser.freeRidesUsed) {
+            currentUser.freeRidesUsed = me.freeRidesUsed;
+            userChanged = true;
+          }
+          if (me.bonusFreeRides !== undefined && me.bonusFreeRides !== currentUser.bonusFreeRides) {
+            currentUser.bonusFreeRides = me.bonusFreeRides;
+            userChanged = true;
+          }
+          if (userChanged) {
+            LocalDB.set("session_user", currentUser, false);
+            if (typeof syncAllBalanceDisplays === "function") syncAllBalanceDisplays(currentUser.balance);
+            if (document.getElementById("statFreeRidesLeft")) {
+              document.getElementById("statFreeRidesLeft").textContent = currentUser.freeRidesLeft !== undefined ? currentUser.freeRidesLeft : 3;
+            }
           }
         }
       }
@@ -1367,6 +1452,7 @@ const CloudSync = {
         bookings: LocalDB.get("bookings", []),
         messages: LocalDB.get("messages", []),
         ride_requests: LocalDB.get("ride_requests", []),
+        passenger_requests: LocalDB.get("passenger_requests", []),
         notifications: LocalDB.get("notifications", []),
         topup_requests: LocalDB.get("topup_requests", []),
         transactions: LocalDB.get("transactions", []), 
@@ -1547,25 +1633,36 @@ const LocalDB = {
     // Запуск первичной облачной синхронизации
     CloudSync.pullAll();
 
-    // Фоновая синхронизация каждые 7 секунд
+    // Фоновая синхронизация каждые 3.5 секунды для быстрых чатов и уведомлений
     setInterval(async () => {
       await CloudSync.pullAll();
+      if (typeof refreshBadges === "function") refreshBadges();
+      if (typeof window.syncActiveTripBanner === "function") window.syncActiveTripBanner();
       if (typeof currentPage !== "undefined") {
         if (currentPage === "home" && typeof loadHomeContent === "function") {
           loadHomeContent();
+        } else if (currentPage === "messages") {
+          if (typeof currentChatBookingId !== "undefined" && currentChatBookingId && typeof refreshChat === "function") {
+            refreshChat();
+          } else if (typeof loadMessagesPage === "function") {
+            loadMessagesPage();
+          }
         } else if (currentPage === "admin" && currentUser && currentUser.role === "admin" && typeof loadAdmin === "function") {
           loadAdmin();
         } else if (currentPage === "profile" && currentUser) {
           const freshUsers = LocalDB.get("users_v3", []);
           const me = freshUsers.find(u => u.id === currentUser.id);
-          if (me && me.balance !== currentUser.balance) {
+          if (me) {
             currentUser.balance = me.balance || 0;
+            if (me.freeRidesLeft !== undefined) currentUser.freeRidesLeft = me.freeRidesLeft;
             const balEl = $("#profileBalanceValue");
             if (balEl) balEl.textContent = currentUser.balance;
+            const freeEl = $("#statFreeRidesLeft");
+            if (freeEl) freeEl.textContent = currentUser.freeRidesLeft !== undefined ? currentUser.freeRidesLeft : 3;
           }
         }
       }
-    }, 7000);
+    }, 3500);
   }
 };
 LocalDB.init();
@@ -1582,6 +1679,24 @@ async function handleLocalApi(path, options = {}) {
   // AUTH
   if (pathname === "/api/auth") {
     if (method === "GET") {
+      if (sessionUser) {
+        const fresh = users.find(u => String(u.id) === String(sessionUser.id));
+        if (fresh) {
+          sessionUser = {
+            ...sessionUser,
+            balance: fresh.balance || 0,
+            freeRidesLeft: fresh.freeRidesLeft !== undefined ? fresh.freeRidesLeft : (sessionUser.freeRidesLeft !== undefined ? sessionUser.freeRidesLeft : 3),
+            freeRidesUsed: fresh.freeRidesUsed || 0,
+            bonusFreeRides: fresh.bonusFreeRides || 0,
+            invitedFriendsCount: fresh.invitedFriendsCount || 0,
+            refCode: fresh.refCode || sessionUser.refCode,
+            gender: fresh.gender || sessionUser.gender,
+            driverVerified: Boolean(fresh.driverVerified || sessionUser.driverVerified),
+            driverStatus: fresh.driverStatus || sessionUser.driverStatus || "unverified"
+          };
+          LocalDB.set("session_user", sessionUser, false);
+        }
+      }
       return { user: sessionUser };
     }
   }
@@ -1677,7 +1792,15 @@ async function handleLocalApi(path, options = {}) {
       showPhone: user.showPhone,
       avatar: savedAvatar,
       avatarVersion: user.avatarVersion || 0,
-      balance: user.balance || 0
+      balance: user.balance || 0,
+      freeRidesLeft: user.freeRidesLeft !== undefined ? user.freeRidesLeft : 3,
+      freeRidesUsed: user.freeRidesUsed || 0,
+      bonusFreeRides: user.bonusFreeRides || 0,
+      invitedFriendsCount: user.invitedFriendsCount || 0,
+      refCode: user.refCode || ("NP" + String(user.id).slice(-4)),
+      gender: user.gender || null,
+      driverVerified: Boolean(user.driverVerified),
+      driverStatus: user.driverStatus || "unverified"
     };
     LocalDB.set("session_user", publicUser);
     return { user: publicUser };
@@ -1931,7 +2054,15 @@ async function handleLocalApi(path, options = {}) {
       showPhone: user.showPhone,
       avatar: savedAvatar,
       avatarVersion: user.avatarVersion || 0,
-      balance: user.balance || 0
+      balance: user.balance || 0,
+      freeRidesLeft: user.freeRidesLeft !== undefined ? user.freeRidesLeft : 3,
+      freeRidesUsed: user.freeRidesUsed || 0,
+      bonusFreeRides: user.bonusFreeRides || 0,
+      invitedFriendsCount: user.invitedFriendsCount || 0,
+      refCode: user.refCode || ("NP" + String(user.id).slice(-4)),
+      gender: user.gender || null,
+      driverVerified: Boolean(user.driverVerified),
+      driverStatus: user.driverStatus || "unverified"
     };
     LocalDB.set("session_user", publicUser);
     LocalDB.set("phone_login_pending", null);
@@ -3400,15 +3531,20 @@ async function handleLocalApi(path, options = {}) {
         const booking = bookings.find(b => Number(b.id) === bId);
         const ride = booking ? rides.find(r => Number(r.id) === Number(booking.rideId)) : null;
 
-        const isDriver = ride ? (String(ride.driverId) === String(sessionUser.id)) : false;
-        const otherName = booking ? (isDriver ? (booking.passengerName || "Пассажир") : (ride ? ride.driverName : "Водитель")) : "Собеседник";
-        const otherPhone = booking ? (isDriver ? (booking.passengerPhone || "") : (ride ? ride.phone : "")) : "";
+        const effectiveDriverId = ride ? ride.driverId : (booking ? booking.driverId : null);
+        const isDriver = effectiveDriverId ? (String(effectiveDriverId) === String(sessionUser.id)) : false;
+        const otherName = booking
+          ? (isDriver ? (booking.passengerName || "Пассажир") : ((ride && ride.driverName) || booking.driverName || "Водитель"))
+          : "Собеседник";
+        const otherPhone = booking
+          ? (isDriver ? (booking.passengerPhone || "") : ((ride && ride.phone) || booking.driverPhone || ""))
+          : "";
 
         const thread = {
           bookingId: bId,
-          fromCity: ride ? ride.fromCity : "Кыргызстан",
-          toCity: ride ? ride.toCity : "Маршрут",
-          date: ride ? (ride.date + " в " + (ride.time || "")) : "",
+          fromCity: (ride && ride.fromCity) || (booking && booking.fromCity) || "Кыргызстан",
+          toCity: (ride && ride.toCity) || (booking && booking.toCity) || "Маршрут",
+          date: ride ? (ride.date + (ride.time ? " в " + ride.time : "")) : ((booking && booking.date) || ""),
           role: isDriver ? "driver" : "passenger",
           otherName: otherName || "Собеседник",
           otherPhone: otherPhone || "",
@@ -3436,30 +3572,31 @@ async function handleLocalApi(path, options = {}) {
       }
 
       // Список всех диалогов (threads)
-      const myBookings = bookings.filter(b => 
-        String(b.passengerId) === String(sessionUser.id) || 
+      const myBookings = bookings.filter(b =>
+        String(b.passengerId) === String(sessionUser.id) ||
         String(b.driverId) === String(sessionUser.id) ||
         rides.some(r => Number(r.id) === Number(b.rideId) && String(r.driverId) === String(sessionUser.id))
       );
 
       const threads = myBookings.map(b => {
         const ride = rides.find(r => Number(r.id) === Number(b.rideId));
-        const isDriver = ride ? (String(ride.driverId) === String(sessionUser.id)) : false;
+        const effectiveDriverId = ride ? ride.driverId : b.driverId;
+        const isDriver = effectiveDriverId ? (String(effectiveDriverId) === String(sessionUser.id)) : false;
         const bMsgs = messages.filter(m => Number(m.bookingId) === Number(b.id));
         const lastMsg = bMsgs[bMsgs.length - 1];
         const unreadCount = bMsgs.filter(m => !m.read && String(m.senderId) !== String(sessionUser.id)).length;
 
         return {
           bookingId: Number(b.id),
-          fromCity: ride ? ride.fromCity : "Кыргызстан",
-          toCity: ride ? ride.toCity : "Маршрут",
-          date: ride ? ride.date : "",
-          time: ride ? (ride.time || "") : "",
+          fromCity: (ride && ride.fromCity) || b.fromCity || "Кыргызстан",
+          toCity: (ride && ride.toCity) || b.toCity || "Маршрут",
+          date: (ride && ride.date) || b.date || "",
+          time: (ride && ride.time) || "",
           seats: b.seats || 1,
-          price: ride ? (ride.price || 0) : 0,
+          price: (ride && ride.price) || b.totalPrice || 0,
           role: isDriver ? "driver" : "passenger",
-          otherName: isDriver ? (b.passengerName || "Пассажир") : (ride ? ride.driverName : "Водитель"),
-          lastMessage: lastMsg ? lastMsg.body : null,
+          otherName: isDriver ? (b.passengerName || "Пассажир") : ((ride && ride.driverName) || b.driverName || "Водитель"),
+          lastMessage: lastMsg ? { body: lastMsg.body, mine: String(lastMsg.senderId) === String(sessionUser.id) } : null,
           unread: unreadCount
         };
       });
@@ -3476,11 +3613,22 @@ async function handleLocalApi(path, options = {}) {
         throw err;
       }
 
+      const booking = bookings.find(b => Number(b.id) === bId);
+      const ride = booking ? rides.find(r => Number(r.id) === Number(booking.rideId)) : null;
+      const effectiveDriverId = ride ? ride.driverId : (booking ? booking.driverId : null);
+      let recipientId = null;
+      if (booking) {
+        recipientId = (String(sessionUser.id) === String(booking.passengerId))
+          ? effectiveDriverId
+          : booking.passengerId;
+      }
+
       const now = new Date().toISOString();
       const newMsg = {
         id: Date.now(),
         bookingId: bId,
         senderId: sessionUser.id,
+        recipientId: recipientId || null,
         senderName: sessionUser.name || sessionUser.phone || "Пользователь",
         body: text,
         createdAt: now,
@@ -3490,21 +3638,15 @@ async function handleLocalApi(path, options = {}) {
       messages.push(newMsg);
       LocalDB.set("messages", messages);
 
-      // Уведомление адресату
+      // Уведомление адресату и немедленная отправка в облако для второго пользователя
       try {
-        const booking = bookings.find(b => Number(b.id) === bId);
-        const ride = booking ? rides.find(r => Number(r.id) === Number(booking.rideId)) : null;
-        let recipientId = null;
-        if (booking && ride) {
-          recipientId = (String(sessionUser.id) === String(booking.passengerId)) ? ride.driverId : booking.passengerId;
-        }
         if (recipientId) {
           const notifs = LocalDB.get("notifications", []);
           notifs.unshift({
             id: Date.now() + 1,
             userId: recipientId,
             type: "chat_message",
-            title: "💬 Новое сообщение от " + (sessionUser.name || "пользователя"),
+            title: "Новое сообщение от " + (sessionUser.name || "пользователя"),
             message: text.length > 60 ? text.slice(0, 60) + "..." : text,
             bookingId: bId,
             createdAt: now,
@@ -3512,8 +3654,12 @@ async function handleLocalApi(path, options = {}) {
           });
           LocalDB.set("notifications", notifs);
         }
-        if (typeof CloudSync !== "undefined" && CloudSync.schedulePush) {
-          CloudSync.schedulePush();
+        if (typeof CloudSync !== "undefined") {
+          if (CloudSync.hasPulled) {
+            CloudSync.pushAll();
+          } else {
+            CloudSync.pullAll().then(() => CloudSync.pushAll()).catch(() => {});
+          }
         }
       } catch (e) {}
 
@@ -3554,11 +3700,69 @@ async function api(path, options = {}) {
   return handleLocalApi(path, options);
 }
 
+const NP_DYNAMIC_TRANSLATIONS = [
+  ["Сначала войдите в аккаунт", { kg: "Алгач аккаунтка кириңиз", en: "Please sign in first", zh: "请先登录账户" }],
+  ["Сначала войдите в систему", { kg: "Алгач системага кириңиз", en: "Please sign in first", zh: "请先登录系统" }],
+  ["Сначала войди в аккаунт", { kg: "Алгач аккаунтка кириңиз", en: "Please sign in first", zh: "请先登录账户" }],
+  ["Требуется вход", { kg: "Кирүү талап кылынат", en: "Sign in required", zh: "需要登录" }],
+  ["Поездка не найдена", { kg: "Сапар табылган жок", en: "Ride not found", zh: "未找到该行程" }],
+  ["Это ваша собственная поездка", { kg: "Бул сиздин өзүңүздүн сапарыңыз", en: "This is your own ride", zh: "这是您自己发布的行程" }],
+  ["Это ваша собственная заявка", { kg: "Бул сиздин өзүңүздүн өтүнмөңүз", en: "This is your own request", zh: "这是您自己的申请" }],
+  ["Вы не можете забронировать место в собственной поездке", { kg: "Өз сапарыңызда орун брондой албайсыз", en: "You cannot book a seat in your own ride", zh: "您不能预订自己发布的行程" }],
+  ["Бронирование подтверждено!", { kg: "Брондоо тастыкталды!", en: "Booking confirmed!", zh: "预订已确认！" }],
+  ["Места успешно забронированы!", { kg: "Орундар ийгиликтүү брондолду!", en: "Seats booked successfully!", zh: "座位预订成功！" }],
+  ["Водитель подтвердил ваше бронирование!", { kg: "Айдоочу сиздин брондооңузду тастыктады!", en: "The driver confirmed your booking!", zh: "司机已确认您的预订！" }],
+  ["Бронирование успешно подтверждено! Места вычтены.", { kg: "Брондоо тастыкталды! Орундар жаңыланды.", en: "Booking confirmed! Seats updated.", zh: "预订已确认，余座已更新。" }],
+  ["Заявка на бронирование отклонена.", { kg: "Брондоо өтүнмөсү четке кагылды.", en: "Booking request rejected.", zh: "预订申请已被拒绝。" }],
+  ["Заявка отклонена", { kg: "Өтүнмө четке кагылды", en: "Request rejected", zh: "申请已被拒绝" }],
+  ["Недостаточно свободных мест", { kg: "Бош орундар жетишсиз", en: "Not enough available seats", zh: "剩余座位不足" }],
+  ["Все места в этой поездке уже заняты.", { kg: "Бул сапарда бардык орундар ээленген.", en: "All seats on this ride are booked.", zh: "该行程座位已满。" }],
+  ["Поездка успешно опубликована!", { kg: "Сапар ийгиликтүү жарыяланды!", en: "Ride published successfully!", zh: "行程发布成功！" }],
+  ["Поездка опубликована и поднята в ТОП (VIP)!", { kg: "Сапар жарыяланды жана VIP ТОПко көтөрүлдү!", en: "Ride published and promoted to VIP!", zh: "行程已发布并置顶为 VIP！" }],
+  ["У вас закончились бесплатные публикации", { kg: "Акысыз жарыялоолор бүттү", en: "Free ride listings exhausted", zh: "您的免费发布次数已用完" }],
+  ["Поездка начата!", { kg: "Сапар башталды!", en: "Trip started!", zh: "行程已开始！" }],
+  ["Водитель начал поездку! Вы в пути!", { kg: "Айдоочу сапарды баштады! Жолуңуз байсалдуу болсун!", en: "Driver started the trip! You are on the way!", zh: "司机已发车，行程开始！" }],
+  ["Поездка успешно завершена!", { kg: "Сапар ийгиликтүү аяктады!", en: "Trip completed!", zh: "行程已完成！" }],
+  ["Поездка завершена!", { kg: "Сапар аяктады!", en: "Trip completed!", zh: "行程已结束！" }],
+  ["Сообщение не может быть пустым.", { kg: "Билдирүү бош болбошу керек.", en: "Message cannot be empty.", zh: "消息内容不能为空。" }],
+  ["Новое сообщение от ", { kg: "Жаңы билдирүү: ", en: "New message from ", zh: "来自以下用户的新消息：" }],
+  ["Новое обращение по поездке", { kg: "Сапар боюнча жаңы кайрылуу", en: "New ride inquiry", zh: "新的行程咨询" }],
+  ["Отклик водителя на вашу заявку", { kg: "Өтүнмөңүзгө айдоочу жооп берди", en: "Driver responded to your request", zh: "司机回复了您的申请" }],
+  ["Диалог открыт. Переход в сообщения...", { kg: "Диалог ачылды. Билдирүүлөргө өтүүдө...", en: "Chat opened. Redirecting...", zh: "会话已打开，正在跳转..." }],
+  ["Неверная почта (или телефон) или пароль.", { kg: "Почта (же телефон) же сырсөз туура эмес.", en: "Invalid email (or phone) or password.", zh: "邮箱（或手机号）或密码错误。" }],
+  ["Заполни все обязательные поля.", { kg: "Бардык милдеттүү талааларды толтуруңуз.", en: "Please fill in all required fields.", zh: "请填写所有必填项。" }],
+  ["Ты вышла из аккаунта.", { kg: "Сиз аккаунттан чыктыңыз.", en: "You signed out.", zh: "您已退出登录。" }],
+  ["Вход успешно выполнен!", { kg: "Кирүү ийгиликтүү аткарылды!", en: "Signed in successfully!", zh: "登录成功！" }],
+  ["Показаны только женские поездки", { kg: "Айымдар үчүн сапарлар гана көрсөтүлдү", en: "Showing women-only rides", zh: "仅显示女性专线行程" }],
+  ["Показаны все доступные поездки", { kg: "Бардык жеткиликтүү сапарлар көрсөтүлдү", en: "Showing all available rides", zh: "显示所有可用行程" }],
+  ["Заявка успешно опубликована!", { kg: "Өтүнмө ийгиликтүү жарыяланды!", en: "Request published successfully!", zh: "申请发布成功！" }],
+  ["Заявка на поиск машины сохранена!", { kg: "Унаа издөө өтүнмөсү сакталды!", en: "Ride search request saved!", zh: "找车申请已保存！" }],
+  ["Заявка успешно удалена.", { kg: "Өтүнмө ийгиликтүү өчүрүлдү.", en: "Request deleted.", zh: "申请已删除。" }],
+  ["Ссылка скопирована!", { kg: "Шилтеме көчүрүлдү!", en: "Link copied!", zh: "链接已复制！" }],
+  ["Ошибка связи с облаком", { kg: "Булут сервери менен байланыш катасы", en: "Cloud connection error", zh: "云端连接错误" }],
+  ["Модуль карты ещё загружается. Проверьте соединение.", { kg: "Карта модулу жүктөлүүдө. Интернетти текшериңиз.", en: "Map engine is still loading.", zh: "地图模块正在加载中。" }],
+  ["Осталось бесплатных поездок:", { kg: "Калган акысыз сапарлар:", en: "Free listings left:", zh: "剩余免费次数：" }],
+  ["Пассажир забронировал", { kg: "Жүргүнчү орун брондоду", en: "Passenger booked seats", zh: "乘客预订了座位" }],
+  ["Уведомление", { kg: "Билдирме", en: "Notification", zh: "系统通知" }]
+];
+
+function npTranslateText(text) {
+  if (!text || typeof text !== "string") return text;
+  if (typeof currentLang === "undefined" || currentLang === "ru") return text;
+  let out = text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "").replace(/\s{2,}/g, " ").trim();
+  for (const [ruKey, map] of NP_DYNAMIC_TRANSLATIONS) {
+    if (out.includes(ruKey) && map[currentLang]) {
+      out = out.replace(ruKey, map[currentLang]);
+    }
+  }
+  return out;
+}
+
 function showToast(message) {
   const toast = $("#toast");
   if (!toast) return;
 
-  toast.textContent = message;
+  toast.textContent = npTranslateText(message);
   toast.classList.add("show");
 
   clearTimeout(showToast.timer);
@@ -3572,7 +3776,7 @@ function setMessage(selector, message, isError = false) {
   const element = $(selector);
   if (!element) return;
 
-  element.textContent = message;
+  element.textContent = typeof message === "string" && !message.includes("<") ? npTranslateText(message) : message;
   element.style.color = isError ? "#c0392b" : "#087f5b";
 }
 
@@ -3712,15 +3916,53 @@ window.startChatWithDriver = async function(rideId) {
     booking = {
       id: Date.now(),
       rideId: Number(ride.id),
+      driverId: ride.driverId,
+      driverName: ride.driverName || "Водитель",
+      driverPhone: ride.phone || "",
+      fromCity: ride.fromCity,
+      toCity: ride.toCity,
+      date: ride.date,
       passengerId: currentUser.id,
       passengerName: currentUser.name || currentUser.phone || "Пассажир",
       passengerPhone: currentUser.phone || "",
       seats: 1,
-      status: "pending",
+      totalPrice: ride.price || 0,
+      status: "inquiry",
       createdAt: new Date().toISOString()
     };
-    bookings.push(booking);
+    bookings.unshift(booking);
     LocalDB.set("bookings", bookings);
+
+    const messages = LocalDB.get("messages", []);
+    messages.push({
+      id: Date.now() + 1,
+      bookingId: booking.id,
+      senderId: currentUser.id,
+      recipientId: ride.driverId,
+      senderName: currentUser.name || currentUser.phone || "Пассажир",
+      body: "Здравствуйте! Я интересуюсь поездкой " + ride.fromCity + " ➔ " + ride.toCity + " на " + ride.date + ". Можно договориться?",
+      createdAt: new Date().toISOString(),
+      read: false
+    });
+    LocalDB.set("messages", messages);
+
+    const notifs = LocalDB.get("notifications", []);
+    notifs.unshift({
+      id: Date.now() + 2,
+      userId: ride.driverId,
+      type: "chat_message",
+      title: "Новое обращение по поездке",
+      message: (currentUser.name || "Пассажир") + ": " + ride.fromCity + " ➔ " + ride.toCity,
+      bookingId: booking.id,
+      createdAt: new Date().toISOString(),
+      read: false
+    });
+    LocalDB.set("notifications", notifs);
+
+    if (typeof CloudSync !== "undefined") {
+      if (CloudSync.hasPulled) CloudSync.pushAll();
+      else CloudSync.pullAll().then(() => CloudSync.pushAll()).catch(() => {});
+    }
   }
   pendingChatBookingId = booking.id;
   showPage("messages");
@@ -4401,10 +4643,18 @@ function renderNotifications(items) {
   if (!container) return;
 
   if (items.length === 0) {
-    container.innerHTML =
-      "<p class='form-message'>Уведомлений пока нет. Здесь появятся заявки на твои поездки.</p>";
+    const emptyNotif = currentLang === "kg"
+      ? "Азырынча билдирмелер жок. Бул жерде сапарларыңызга өтүнмөлөр чыгат."
+      : (currentLang === "en"
+        ? "No notifications yet. Requests for your rides will appear here."
+        : (currentLang === "zh"
+          ? "暂无通知，行程申请将显示在这里。"
+          : "Уведомлений пока нет. Здесь появятся заявки на твои поездки."));
+    container.innerHTML = `<p class='form-message'>${escapeHTML(emptyNotif)}</p>`;
     return;
   }
+
+  const locale = currentLang === "kg" ? "ky-KG" : (currentLang === "en" ? "en-US" : (currentLang === "zh" ? "zh-CN" : "ru-RU"));
 
   container.innerHTML = items
     .map(
@@ -4412,10 +4662,10 @@ function renderNotifications(items) {
         <article class="ride-card notification-item ${
           notification.read ? "" : "notification-unread"
         }">
-            <h3>${escapeHTML(notification.title)}</h3>
-            <p>${escapeHTML(notification.message || notification.body || "")}</p>
+            <h3>${escapeHTML(npTranslateText(notification.title || "Уведомление"))}</h3>
+            <p>${escapeHTML(npTranslateText(notification.message || notification.body || ""))}</p>
             <small>${escapeHTML(
-              new Date(notification.createdAt).toLocaleString("ru-RU"),
+              new Date(notification.createdAt).toLocaleString(locale),
             )}</small>
         </article>
     `,
@@ -4486,27 +4736,11 @@ function renderRides(rides) {
     .map((ride) => {
       const isVip = Boolean(ride.isVip);
       const isMyRide = currentUser && currentUser.id === ride.driverId;
-      if (ride.isWomenOnly) {
-    if (currentUser.gender === "male") {
-      showToast("🌸 Эта поездка создана только для женщин («Айымдар үчүн»). Мужчины не могут бронировать места.");
-      return;
-    }
-    if (!currentUser.gender) {
-      if (!confirm("🌸 Это женская поездка («Айымдар үчүн»). В салоне поедут только женщины-пассажиры.\n\nПодтверждаете, что вы являетесь женщиной-пассажиром?")) {
-        return;
-      }
-      currentUser.gender = "female";
-      currentUser.isVerified = true;
-      LocalDB.set("session_user", currentUser);
-      const allUsers = LocalDB.get("users_v3", []);
-      const u = allUsers.find(x => String(x.id) === String(currentUser.id));
-      if (u) { u.gender = "female"; u.isVerified = true; LocalDB.set("users_v3", allUsers); }
-      try { if (typeof CloudSync !== "undefined" && CloudSync.schedulePush) CloudSync.schedulePush(); } catch(e){}
-    }
-  }
-
-  const seatsLeft = Number(ride.seats) || 0;
+      const seatsLeft = Number(ride.seats) || 0;
       const isFull = seatsLeft <= 0;
+      const callLabel = currentLang === "kg" ? "Чалуу" : (currentLang === "en" ? "Call" : (currentLang === "zh" ? "电话" : "Позвонить"));
+      const chatLabel = currentLang === "kg" ? "Жазуу" : (currentLang === "en" ? "Chat" : (currentLang === "zh" ? "发信息" : "Написать"));
+      const bookLabel = currentLang === "kg" ? "Брондоо" : (currentLang === "en" ? "Book seat" : (currentLang === "zh" ? "预订座位" : "Забронировать"));
 
       return `
         <article class="ride-card ${isVip ? 'is-vip' : ''}">
@@ -4516,7 +4750,7 @@ function renderRides(rides) {
                 <span>${escapeHTML(ride.fromCity)}</span>
                 <span style="color: var(--green);">➔</span>
                 <span>${escapeHTML(ride.toCity)}</span>
-                ${isVip ? '<span class="vip-badge">🔥 VIP СРОЧНО</span>' : ''} ${parcel.isWomenOnly ? '<span class="women-badge">🌸 ТОЛЬКО ДЛЯ ЖЕНЩИН</span>' : ''}
+                ${isVip ? '<span class="vip-badge">VIP</span>' : ''} ${ride.isWomenOnly ? '<span class="women-badge">Айымдар үчүн</span>' : ''}
               </h3>
             </div>
             <div class="ride-price" style="font-size: 19px; font-weight: 800; color: var(--green); white-space: nowrap;">
@@ -4527,34 +4761,34 @@ function renderRides(rides) {
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
             ${getCarClassBadge(ride.carClass)}
             ${ride.carPlate ? `<span class="car-plate-badge">${escapeHTML(ride.carPlate)}</span>` : ""}
-            <span style="font-weight: 600; color: #1e293b;">🚗 ${escapeHTML(ride.carBrand || "")} ${escapeHTML(ride.carModel || ride.car || "Автомобиль")}</span>
-            ${ride.carColor ? `<span class="car-color-tag">🎨 ${escapeHTML(ride.carColor)}</span>` : ""}
+            <span style="font-weight: 600; color: #1e293b;">${escapeHTML(ride.carBrand || "")} ${escapeHTML(ride.carModel || ride.car || "Автомобиль")}</span>
+            ${ride.carColor ? `<span class="car-color-tag">${escapeHTML(ride.carColor)}</span>` : ""}
           </div>
 
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; font-size: 14px; margin-bottom: 10px; color: #475569;">
-            <div>📅 <b>Дата:</b> ${escapeHTML(ride.date)}</div>
-            <div>🕒 <b>Время:</b> ${escapeHTML(ride.time || "Удобное")}</div>
+            <div><b>Дата:</b> ${escapeHTML(ride.date)}</div>
+            <div><b>Время:</b> ${escapeHTML(ride.time || "Удобное")}</div>
             <div>
               <span class="seats-badge ${isFull ? 'full' : ''}">
-                💺 ${isFull ? 'Все места заняты' : `Свободно: ${seatsLeft} мест`}
+                ${isFull ? 'Мест нет' : `Свободно: ${seatsLeft} мест`}
               </span>
             </div>
           </div>
 
           <div style="font-size: 14px; color: #334155; border-top: 1px solid #f1f5f9; padding-top: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
             <div>
-              <strong>👤 Водитель:</strong> ${escapeHTML(ride.driverName)} 
+              <strong>Водитель:</strong> ${escapeHTML(ride.driverName)} 
               <span class="driver-rating-pill" onclick="openReviewsModal('driver', ${ride.driverId}, '${escapeHTML(ride.driverName).replace(/'/g, "\\'")}')" title="Рейтинг водителя">
-                ⭐ ${getDriverRating(ride.driverId).avg} <small style="color: #64748b;">(${getDriverRating(ride.driverId).count})</small>
+                ★ ${getDriverRating(ride.driverId).avg} <small style="color: #64748b;">(${getDriverRating(ride.driverId).count})</small>
               </span>
-              · 📞 <a href="tel:${escapeHTML(ride.phone)}" style="color: var(--green); font-weight: 700; text-decoration: none;">${escapeHTML(ride.phone)}</a>
+              · <a href="tel:${escapeHTML(ride.phone)}" style="color: var(--green); font-weight: 700; text-decoration: none;">${escapeHTML(ride.phone)}</a>
             </div>
             <div style="display: flex; gap: 6px;">
-              <button type="button" class="secondary-button small" onclick="openReviewsModal('driver', ${ride.driverId}, '${escapeHTML(ride.driverName).replace(/'/g, "\\'")}')" style="padding: 3px 8px; font-size: 11px; font-weight: 700;">
-                ⭐ Отзыв
+              <button type="button" class="secondary-button small" onclick="openReviewsModal('driver', ${ride.driverId}, '${escapeHTML(ride.driverName).replace(/'/g, "\\'")}')" style="padding: 4px 10px; font-size: 11px; font-weight: 700;">
+                Отзыв
               </button>
-              <button type="button" class="secondary-button small btn-view-route-map" data-from="${escapeHTML(ride.fromCity)}" data-to="${escapeHTML(ride.toCity)}" data-ride-id="${ride.id}" style="padding: 3px 8px; font-size: 11px; font-weight: 700; color: #047857; border-color: #a7f3d0;">
-                🗺️ Карта маршрута
+              <button type="button" class="secondary-button small btn-view-route-map" data-from="${escapeHTML(ride.fromCity)}" data-to="${escapeHTML(ride.toCity)}" data-ride-id="${ride.id}" style="padding: 4px 10px; font-size: 11px; font-weight: 700; color: #047857; border-color: #a7f3d0;">
+                На карте
               </button>
             </div>
           </div>
@@ -4564,17 +4798,22 @@ function renderRides(rides) {
           ${isMyRide && !isVip ? `
             <div style="margin-bottom: 10px;">
               <button type="button" class="btn-boost-vip boost-ride-btn" data-ride-id="${ride.id}" style="width: 100%; justify-content: center;">
-                🔥 Поднять поездку в VIP (50 сом)
+                Поднять поездку в VIP (50 сом)
               </button>
             </div>
           ` : ''}
 
           <div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
-            <a href="tel:${escapeHTML(ride.phone)}" class="primary-button" style="text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: 1; min-width: 120px;">
-              📞 ${currentLang === "kg" ? "Чалуу" : (currentLang === "en" ? "Call" : (currentLang === "zh" ? "电话" : "Позвонить"))}
+            ${!isMyRide && !isFull ? `
+              <button type="button" class="primary-button book-ride-button" data-ride-id="${ride.id}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 1.2; min-width: 135px;">
+                ${bookLabel}
+              </button>
+            ` : ''}
+            <a href="tel:${escapeHTML(ride.phone)}" class="${(!isMyRide && !isFull) ? 'secondary-button' : 'primary-button'}" style="text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 1; min-width: 110px;">
+              ${callLabel}
             </a>
-            <button type="button" class="secondary-button" onclick="window.startChatWithDriver('${ride.id}')" style="display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: 1; min-width: 120px;">
-              💬 ${currentLang === "kg" ? "Жазуу" : (currentLang === "en" ? "Chat" : (currentLang === "zh" ? "发信息" : "Написать"))}
+            <button type="button" class="secondary-button" onclick="window.startChatWithDriver('${ride.id}')" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 1; min-width: 110px;">
+              ${chatLabel}
             </button>
           </div>
         </article>
@@ -4687,7 +4926,7 @@ $("#publishRideForm")?.addEventListener("submit", async (event) => {
   }
 
   try {
-    await api("/api/rides", {
+    const res = await api("/api/rides", {
       method: "POST",
       body: JSON.stringify(ride),
     });
@@ -4697,6 +4936,10 @@ $("#publishRideForm")?.addEventListener("submit", async (event) => {
     setMinimumDates();
     setMessage("#publishMessage", "Поездка успешно опубликована! Пассажиры видят её в поиске.");
     const remainingFree = (res && res.freeRidesLeft !== undefined) ? res.freeRidesLeft : (currentUser?.freeRidesLeft ?? 2);
+    if (currentUser) {
+      currentUser.freeRidesLeft = remainingFree;
+      LocalDB.set("session_user", currentUser, false);
+    }
     showToast(isVip ? "Поездка опубликована и поднята в ТОП (VIP)!" : "Поездка успешно опубликована! Осталось бесплатных поездок: " + remainingFree);
     if (document.getElementById("statFreeRidesLeft")) document.getElementById("statFreeRidesLeft").textContent = remainingFree;
     loadHomeContent();
@@ -6402,38 +6645,42 @@ const I18N = {
     navPublish: "Опубликовать",
     navParcels: "Посылки",
     navSafety: "Безопасность",
-    navMessages: "💬 Сообщения",
-    navNotifs: "🔔 Уведомления",
-    navAdmin: "🛡️ Админ-панель",
+    navMessages: "Сообщения",
+    navNotifs: "Уведомления",
+    navAdmin: "Админ-панель",
     navLogin: "Войти",
     navProfile: "Мой профиль",
-    heroBadge: "🇰🇬 Создано для Кыргызстана",
+    heroBadge: "Сервис поездок по Кыргызстану",
     heroTitle: "Дорога становится<br /><span>ближе вместе</span>",
     heroDesc: "Находи попутчиков, делись поездками и отправляй посылки между городами Кыргызстана.",
-    heroFindBtn: "🔍 Найти машину",
-    heroPublishBtn: "🚗 Опубликовать поездку",
-    heroParcelBtn: "📦 Отправить посылку",
-    heroInstallBtn: "📲 Скачать приложение",
+    heroFindBtn: "Найти машину",
+    heroPublishBtn: "Опубликовать поездку",
+    heroParcelBtn: "Отправить посылку",
+    heroMapBtn: "Интерактивная карта",
+    heroInstallBtn: "Скачать приложение",
     heroPopRoute: "Популярное направление",
     heroDepLabel: "Отправление",
     heroArrLabel: "Прибытие",
     heroEcoLabel: "Выгоднее вместе",
-    homeSearchHeading: "🔍 Найти подходящую машину",
-    lblHomeFrom: "📍 Откуда",
-    lblHomeTo: "🏁 Куда",
-    lblHomeDate: "📅 Дата поездки",
-    lblHomePassengers: "💺 Мест",
+    homeSearchHeading: "Найти подходящую машину",
+    lblHomeFrom: "Откуда",
+    lblHomeTo: "Куда",
+    lblHomeDate: "Дата поездки",
+    lblHomeTime: "Время",
+    lblHomePassengers: "Мест",
     btnHomeSearch: "Найти",
     btnHomeReset: "Все",
-    homeVipHeading: "🚀 Выгодные поездки",
-    tabRides: "🚗 Доступные поездки",
-    tabParcels: "📦 Заказы на доставку",
-    bookBtn: "💺 Забронировать",
-    callBtn: "📞 Позвонить",
-    chatBtn: "💬 Договориться",
-    takeParcelBtn: "📦 Взять заказ",
-    uploadPhotoBtn: "📷 Загрузить фото",
-    changePhotoBtn: "📷 Сменить фото",
+    btnHomeSearchMap: "Интерактивная карта",
+    homeVipHeading: "Выгодные поездки",
+    tabRides: "Водители",
+    tabPassengers: "Пассажиры",
+    tabParcels: "Посылки",
+    bookBtn: "Забронировать",
+    callBtn: "Позвонить",
+    chatBtn: "Написать",
+    takeParcelBtn: "Взять заказ",
+    uploadPhotoBtn: "Загрузить фото",
+    changePhotoBtn: "Сменить фото",
     profilePageTitle: "Личный кабинет",
     profileEyebrow: "ТВОЙ АККАУНТ",
     profileWelcome: "Добро пожаловать в NurPoput!",
@@ -6441,12 +6688,12 @@ const I18N = {
     lblProfEmail: "Электронная почта:",
     lblProfPhone: "Телефон:",
     logoutBtn: "Выйти из аккаунта",
-    ptabPassenger: "💺 Пассажир",
-    ptabDriver: "🚗 Водитель",
-    ptabParcels: "📦 Посылки",
-    ptabTransactions: "💳 История",
-    ptabNotifs: "🔔 Уведомления",
-    ptabSettings: "⚙️ Настройки",
+    ptabPassenger: "Пассажир",
+    ptabDriver: "Водитель",
+    ptabParcels: "Посылки",
+    ptabTransactions: "История",
+    ptabNotifs: "Уведомления",
+    ptabSettings: "Настройки",
     lblMyBookings: "МОИ БРОНИРОВАНИЯ ПОЕЗДОК",
     lblMyRides: "МОИ ПОЕЗДКИ",
     lblDriverRequests: "ЗАЯВКИ ПАССАЖИРОВ НА МОИ ПОЕЗДКИ",
@@ -6454,14 +6701,14 @@ const I18N = {
     lblNotifsTitle: "УВЕДОМЛЕНИЯ",
     lblTransTitle: "ИСТОРИЯ ОПЕРАЦИЙ И ПЛАТЕЖЕЙ",
     lblSettingsTitle: "НАСТРОЙКИ ПРИЛОЖЕНИЯ",
-    adminBannerTitle: "🛡️ Панель администратора доступна",
+    adminBannerTitle: "Панель администратора доступна",
     adminBannerDesc: "Вы вошли как главный администратор. Вам доступно управление всеми пользователями, поездками и заказами сервиса.",
-    btnAdminBannerGo: "🛡️ Открыть админку →",
+    btnAdminBannerGo: "Открыть админку →",
     rolePassenger: "Пассажир",
     roleDriver: "Водитель",
     roleAdmin: "Администратор",
     bnavHome: "Главная",
-    bnavRides: "Поездки",
+    bnavRides: "Водители",
     bnavSafety: "Безопасность",
     bnavProfile: "Профиль",
     bnavAdmin: "Админ",
@@ -6486,47 +6733,51 @@ const I18N = {
     balTopupLabel: "Пополнение баланса",
     balTopupBtn: "Пополнить",
     balQuickLabel: "Быстрее пополнения",
-    balPaidBtn: "✓ Я оплатил(а)"
+    balPaidBtn: "Я оплатил(а)"
   },
   kg: {
     navHome: "Башкы бет",
-    navRides: "Сапарлар",
-    navFind: "Сапар табуу",
+    navRides: "Айдоочулар",
+    navFind: "Унаа табуу",
     navPublish: "Жол чыгаруу",
     navParcels: "Посылкалар",
     navSafety: "Коопсуздук",
-    navMessages: "💬 Билдирүүлөр",
-    navNotifs: "🔔 Билдирмелер",
-    navAdmin: "🛡️ Админ-панел",
+    navMessages: "Билдирүүлөр",
+    navNotifs: "Билдирмелер",
+    navAdmin: "Админ-панел",
     navLogin: "Кирүү",
     navProfile: "Жеке кабинет",
-    heroBadge: "🇰🇬 Кыргызстан үчүн түзүлгөн",
+    heroBadge: "Кыргызстан үчүн сапар кызматы",
     heroTitle: "Бирге жол<br /><span>кыскарат</span>",
     heroDesc: "Кыргызстан шаарларынын ортосунда шериктерди тап, сапарларды бөлүш жана посылкаларды жөнөт.",
-    heroFindBtn: "🔍 Унаа табуу",
-    heroPublishBtn: "🚗 Сапар жарыялоо",
-    heroParcelBtn: "📦 Посылка жөнөтүү",
-    heroInstallBtn: "📲 Тиркемени жүктөө",
+    heroFindBtn: "Унаа табуу",
+    heroPublishBtn: "Сапар жарыялоо",
+    heroParcelBtn: "Посылка жөнөтүү",
+    heroMapBtn: "Интерактивдүү карта",
+    heroInstallBtn: "Тиркемени жүктөө",
     heroPopRoute: "Популярдуу багыт",
     heroDepLabel: "Чыгуу",
     heroArrLabel: "Келүү",
     heroEcoLabel: "Бирге үнөмдүү",
-    homeSearchHeading: "🔍 Сапарларды тез издөө",
-    lblHomeFrom: "📍 Кайдан",
-    lblHomeTo: "🏁 Кайда",
-    lblHomeDate: "📅 Күнү",
-    lblHomePassengers: "💺 Орун",
+    homeSearchHeading: "Ылайыктуу унаа табуу",
+    lblHomeFrom: "Кайдан",
+    lblHomeTo: "Кайда",
+    lblHomeDate: "Сапар күнү",
+    lblHomeTime: "Убактысы",
+    lblHomePassengers: "Орун",
     btnHomeSearch: "Издөө",
     btnHomeReset: "Баары",
-    homeVipHeading: "🚀 Ыңгайлуу сапарлар",
-    tabRides: "🚗 Жеткиликтүү сапарлар",
-    tabParcels: "📦 Жеткиликтүү посылкалар",
-    bookBtn: "💺 Орун ээлөө",
-    callBtn: "📞 Чалуу",
-    chatBtn: "💬 Сүйлөшүү",
-    takeParcelBtn: "📦 Буйрутманы алуу",
-    uploadPhotoBtn: "📷 Сүрөт жүктөө",
-    changePhotoBtn: "📷 Сүрөттү алмаштыруу",
+    btnHomeSearchMap: "Интерактивдүү карта",
+    homeVipHeading: "Ыңгайлуу сапарлар",
+    tabRides: "Айдоочулар",
+    tabPassengers: "Жүргүнчүлөр",
+    tabParcels: "Посылкалар",
+    bookBtn: "Брондоо",
+    callBtn: "Чалуу",
+    chatBtn: "Жазуу",
+    takeParcelBtn: "Буйрутманы алуу",
+    uploadPhotoBtn: "Сүрөт жүктөө",
+    changePhotoBtn: "Сүрөттү алмаштыруу",
     profilePageTitle: "Жеке кабинет",
     profileEyebrow: "СИЗДИН АККАУНТУҢУЗ",
     profileWelcome: "NurPoput кызматына кош келдиңиз!",
@@ -6534,12 +6785,12 @@ const I18N = {
     lblProfEmail: "Электрондук почта:",
     lblProfPhone: "Телефон:",
     logoutBtn: "Аккаунттан чыгуу",
-    ptabPassenger: "💺 Жүргүнчү",
-    ptabDriver: "🚗 Айдоочу",
-    ptabParcels: "📦 Посылкалар",
-    ptabTransactions: "💳 Тарыхы",
-    ptabNotifs: "🔔 Билдирмелер",
-    ptabSettings: "⚙️ Ырастоолор",
+    ptabPassenger: "Жүргүнчү",
+    ptabDriver: "Айдоочу",
+    ptabParcels: "Посылкалар",
+    ptabTransactions: "Тарыхы",
+    ptabNotifs: "Билдирмелер",
+    ptabSettings: "Ырастоолор",
     lblMyBookings: "МЕНИН ЭЭЛЕГЕН САПАРЛАРЫМ",
     lblMyRides: "МЕНИН ЖАРЫЯЛАГАН САПАРЛАРЫМ",
     lblDriverRequests: "МЕНИН САПАРЛАРЫМА ЖҮРГҮНЧҮЛӨРДҮН СУРАНЫМДАРЫ",
@@ -6547,14 +6798,14 @@ const I18N = {
     lblNotifsTitle: "БИЛДИРМЕЛЕР",
     lblTransTitle: "ТӨЛӨМДӨРДҮН ТАРЫХЫ",
     lblSettingsTitle: "ТИРКЕМЕНИН ЫРАСТООЛОРУ",
-    adminBannerTitle: "🛡️ Админ-панел ачык",
+    adminBannerTitle: "Админ-панел ачык",
     adminBannerDesc: "Сиз башкы администраторсуз. Колдонуучуларды, сапарларды жана буйрутмаларды башкара аласыз.",
-    btnAdminBannerGo: "🛡️ Админге кирүү →",
+    btnAdminBannerGo: "Админге кирүү →",
     rolePassenger: "Жүргүнчү",
     roleDriver: "Айдоочу",
     roleAdmin: "Администратор",
     bnavHome: "Башкы",
-    bnavRides: "Сапарлар",
+    bnavRides: "Айдоочулар",
     bnavSafety: "Коопсуздук",
     bnavProfile: "Профиль",
     bnavAdmin: "Админ",
@@ -6579,47 +6830,51 @@ const I18N = {
     balTopupLabel: "Балансты толуктоо",
     balTopupBtn: "Толуктоо",
     balQuickLabel: "Тез толуктоо",
-    balPaidBtn: "✓ Мен төлөдүм"
+    balPaidBtn: "Мен төлөдүм"
   },
   en: {
     navHome: "Home",
-    navRides: "Rides",
+    navRides: "Drivers",
     navFind: "Find Ride",
     navPublish: "Publish",
     navParcels: "Parcels",
     navSafety: "Safety",
-    navMessages: "💬 Messages",
-    navNotifs: "🔔 Alerts",
-    navAdmin: "🛡️ Admin",
+    navMessages: "Messages",
+    navNotifs: "Alerts",
+    navAdmin: "Admin",
     navLogin: "Sign In",
     navProfile: "Profile",
-    heroBadge: "🇰🇬 Built for Kyrgyzstan",
+    heroBadge: "Travel Service for Kyrgyzstan",
     heroTitle: "Travel better<br /><span>together</span>",
     heroDesc: "Find fellow travelers, share rides, and send parcels across cities of Kyrgyzstan.",
-    heroFindBtn: "🔍 Find a Car",
-    heroPublishBtn: "🚗 Post a Trip",
-    heroParcelBtn: "📦 Send Parcel",
-    heroInstallBtn: "📲 Install App",
+    heroFindBtn: "Find a Car",
+    heroPublishBtn: "Publish Ride",
+    heroParcelBtn: "Send Parcel",
+    heroMapBtn: "Interactive Map",
+    heroInstallBtn: "Install App",
     heroPopRoute: "Popular Route",
     heroDepLabel: "Departure",
     heroArrLabel: "Arrival",
     heroEcoLabel: "Affordable Together",
-    homeSearchHeading: "🔍 Find a Matching Ride",
-    lblHomeFrom: "📍 From",
-    lblHomeTo: "🏁 To",
-    lblHomeDate: "📅 Date",
-    lblHomePassengers: "💺 Seats",
+    homeSearchHeading: "Find a Matching Car",
+    lblHomeFrom: "From",
+    lblHomeTo: "To",
+    lblHomeDate: "Date",
+    lblHomeTime: "Time",
+    lblHomePassengers: "Seats",
     btnHomeSearch: "Search",
     btnHomeReset: "All",
-    homeVipHeading: "🚀 Promoted Rides",
-    tabRides: "🚗 Available Rides",
-    tabParcels: "📦 Parcel Requests",
-    bookBtn: "💺 Book Seat",
-    callBtn: "📞 Call",
-    chatBtn: "💬 Negotiate",
-    takeParcelBtn: "📦 Take Order",
-    uploadPhotoBtn: "📷 Upload Photo",
-    changePhotoBtn: "📷 Change Photo",
+    btnHomeSearchMap: "Interactive Map",
+    homeVipHeading: "Promoted Rides",
+    tabRides: "Drivers",
+    tabPassengers: "Passengers",
+    tabParcels: "Parcels",
+    bookBtn: "Book seat",
+    callBtn: "Call",
+    chatBtn: "Chat",
+    takeParcelBtn: "Take Order",
+    uploadPhotoBtn: "Upload Photo",
+    changePhotoBtn: "Change Photo",
     profilePageTitle: "My Account",
     profileEyebrow: "YOUR ACCOUNT",
     profileWelcome: "Welcome to NurPoput!",
@@ -6627,12 +6882,12 @@ const I18N = {
     lblProfEmail: "Email:",
     lblProfPhone: "Phone:",
     logoutBtn: "Sign Out",
-    ptabPassenger: "💺 Passenger",
-    ptabDriver: "🚗 Driver",
-    ptabParcels: "📦 Parcels",
-    ptabTransactions: "💳 History",
-    ptabNotifs: "🔔 Alerts",
-    ptabSettings: "⚙️ Settings",
+    ptabPassenger: "Passenger",
+    ptabDriver: "Driver",
+    ptabParcels: "Parcels",
+    ptabTransactions: "History",
+    ptabNotifs: "Alerts",
+    ptabSettings: "Settings",
     lblMyBookings: "MY BOOKINGS",
     lblMyRides: "MY TRIPS",
     lblDriverRequests: "PASSENGER BOOKING REQUESTS",
@@ -6640,14 +6895,14 @@ const I18N = {
     lblNotifsTitle: "NOTIFICATIONS",
     lblTransTitle: "TRANSACTION HISTORY",
     lblSettingsTitle: "APP SETTINGS",
-    adminBannerTitle: "🛡️ Admin Panel Available",
+    adminBannerTitle: "Admin Panel Available",
     adminBannerDesc: "Logged in as main administrator with full system controls.",
-    btnAdminBannerGo: "🛡️ Open Admin →",
+    btnAdminBannerGo: "Open Admin →",
     rolePassenger: "Passenger",
     roleDriver: "Driver",
     roleAdmin: "Administrator",
     bnavHome: "Home",
-    bnavRides: "Rides",
+    bnavRides: "Drivers",
     bnavSafety: "Safety",
     bnavProfile: "Profile",
     bnavAdmin: "Admin",
@@ -6672,47 +6927,51 @@ const I18N = {
     balTopupLabel: "Top-up Balance",
     balTopupBtn: "Top Up",
     balQuickLabel: "Quick Top-up",
-    balPaidBtn: "✓ I have paid"
+    balPaidBtn: "I have paid"
   },
   zh: {
     navHome: "首页",
-    navRides: "拼车行程",
+    navRides: "司机行程",
     navFind: "寻找拼车",
     navPublish: "发布行程",
     navParcels: "包裹快递",
     navSafety: "安全规则",
-    navMessages: "💬 消息",
-    navNotifs: "🔔 通知",
-    navAdmin: "🛡️ 管理后台",
+    navMessages: "消息",
+    navNotifs: "通知",
+    navAdmin: "管理后台",
     navLogin: "登录",
     navProfile: "个人中心",
-    heroBadge: "🇰🇬 为吉尔吉斯斯坦打造",
+    heroBadge: "吉尔吉斯斯坦出行服务",
     heroTitle: "同行更省<br /><span>一路相伴</span>",
     heroDesc: "在吉尔吉斯斯坦各城市间寻找拼车同伴、共享出行并快捷运送包裹。",
-    heroFindBtn: "🔍 寻找车辆",
-    heroPublishBtn: "🚗 发布行程",
-    heroParcelBtn: "📦 寄送包裹",
-    heroInstallBtn: "📲 安装应用",
+    heroFindBtn: "寻找车辆",
+    heroPublishBtn: "发布行程",
+    heroParcelBtn: "寄送包裹",
+    heroMapBtn: "交互式地图",
+    heroInstallBtn: "安装应用",
     heroPopRoute: "热门路线",
     heroDepLabel: "出发地",
     heroArrLabel: "目的地",
     heroEcoLabel: "同行更划算",
-    homeSearchHeading: "🔍 快速搜索行程",
-    lblHomeFrom: "📍 出发",
-    lblHomeTo: "🏁 到达",
-    lblHomeDate: "📅 日期",
-    lblHomePassengers: "💺 座位",
+    homeSearchHeading: "寻找合适车辆",
+    lblHomeFrom: "出发",
+    lblHomeTo: "到达",
+    lblHomeDate: "日期",
+    lblHomeTime: "时间",
+    lblHomePassengers: "座位",
     btnHomeSearch: "搜索",
     btnHomeReset: "全部",
-    homeVipHeading: "🚀 优质置顶行程",
-    tabRides: "🚗 可选行程",
-    tabParcels: "📦 快递订单",
-    bookBtn: "💺 立即预订",
-    callBtn: "📞 电话联系",
-    chatBtn: "💬 在线协商",
-    takeParcelBtn: "📦 接单运送",
-    uploadPhotoBtn: "📷 上传头像",
-    changePhotoBtn: "📷 更换头像",
+    btnHomeSearchMap: "交互式地图",
+    homeVipHeading: "优质置顶行程",
+    tabRides: "司机行程",
+    tabPassengers: "乘客",
+    tabParcels: "包裹",
+    bookBtn: "预订座位",
+    callBtn: "电话",
+    chatBtn: "发信息",
+    takeParcelBtn: "接单运送",
+    uploadPhotoBtn: "上传头像",
+    changePhotoBtn: "更换头像",
     profilePageTitle: "个人中心",
     profileEyebrow: "您的账户",
     profileWelcome: "欢迎使用 NurPoput！",
@@ -6720,12 +6979,12 @@ const I18N = {
     lblProfEmail: "电子邮箱：",
     lblProfPhone: "电话号码：",
     logoutBtn: "退出登录",
-    ptabPassenger: "💺 乘客",
-    ptabDriver: "🚗 司机",
-    ptabParcels: "📦 包裹",
-    ptabTransactions: "💳 账单记录",
-    ptabNotifs: "🔔 通知",
-    ptabSettings: "⚙️ 系统设置",
+    ptabPassenger: "乘客",
+    ptabDriver: "司机",
+    ptabParcels: "包裹",
+    ptabTransactions: "账单记录",
+    ptabNotifs: "通知",
+    ptabSettings: "系统设置",
     lblMyBookings: "我的拼车预订",
     lblMyRides: "我发布的行程",
     lblDriverRequests: "乘客预订申请",
@@ -6733,9 +6992,9 @@ const I18N = {
     lblNotifsTitle: "系统通知",
     lblTransTitle: "交易明细与充值记录",
     lblSettingsTitle: "应用设置",
-    adminBannerTitle: "🛡️ 管理员后台可用",
+    adminBannerTitle: "管理员后台可用",
     adminBannerDesc: "您已作为主管理员登录，可管理全部用户、行程及订单。",
-    btnAdminBannerGo: "🛡️ 进入后台 →",
+    btnAdminBannerGo: "进入后台 →",
     rolePassenger: "乘客",
     roleDriver: "司机",
     roleAdmin: "管理员",
@@ -6743,7 +7002,29 @@ const I18N = {
     bnavRides: "行程",
     bnavSafety: "安全",
     bnavProfile: "我的",
-    bnavAdmin: "后台"
+    bnavAdmin: "后台",
+    bnavMessages: "消息",
+    menuPersonal: "个人资料",
+    menuBalance: "余额",
+    menuRides: "我的行程",
+    menuParcels: "我的包裹",
+    menuBookings: "我的预订",
+    menuTrans: "交易记录",
+    menuNotifs: "通知",
+    menuSettings: "设置",
+    titlePersonal: "个人资料",
+    titleBalance: "我的余额",
+    titleRides: "我的行程",
+    titleParcels: "我的包裹",
+    titleBookings: "我的预订",
+    titleTrans: "交易记录",
+    titleNotifs: "通知",
+    titleSettings: "设置",
+    balCurrentLabel: "当前余额",
+    balTopupLabel: "充值余额",
+    balTopupBtn: "充值",
+    balQuickLabel: "快速充值",
+    balPaidBtn: "我已付款"
   }
 };
 
@@ -6772,9 +7053,34 @@ function applyLanguage(lang) {
     safety: t.navSafety,
     admin: t.navAdmin
   };
+  const setBtnLabel = (selector, text) => {
+    const el = document.querySelector(selector);
+    if (!el) return;
+    const lbl = el.querySelector(".btn-label");
+    if (lbl) {
+      lbl.textContent = text;
+    } else if (el.children.length === 0) {
+      el.textContent = text;
+    } else {
+      let replaced = false;
+      for (const node of el.childNodes) {
+        if (node.nodeType === 3 && node.textContent.trim().length > 0) {
+          node.textContent = " " + text + " ";
+          replaced = true;
+          break;
+        }
+      }
+      if (!replaced) {
+        const span = document.createElement("span");
+        span.className = "btn-label";
+        span.textContent = text;
+        el.appendChild(span);
+      }
+    }
+  };
+
   Object.entries(navMap).forEach(([page, text]) => {
-    const el = document.querySelector(`.navigation [data-page='${page}']`);
-    if (el) el.textContent = text;
+    setBtnLabel(`.navigation [data-page='${page}']`, text);
   });
 
   // Bottom Nav labels
@@ -6784,30 +7090,36 @@ function applyLanguage(lang) {
   if ($("#bnavLabelProfile")) $("#bnavLabelProfile").textContent = t.bnavProfile;
   if ($("#bnavLabelAdmin")) $("#bnavLabelAdmin").textContent = t.bnavAdmin;
 
-  if ($("#heroBadge")) $("#heroBadge").textContent = t.heroBadge;
+  setBtnLabel("#heroBadge", t.heroBadge);
   if ($("#heroTitle")) $("#heroTitle").innerHTML = t.heroTitle;
   if ($("#heroDesc")) $("#heroDesc").textContent = t.heroDesc;
-  if ($("#heroFindBtn")) $("#heroFindBtn").textContent = t.heroFindBtn;
-  if ($("#heroPublishBtn")) $("#heroPublishBtn").textContent = t.heroPublishBtn;
-  if ($("#heroParcelBtn")) $("#heroParcelBtn").textContent = t.heroParcelBtn;
-  if ($("#heroInstallBtn")) $("#heroInstallBtn").textContent = t.heroInstallBtn;
+  setBtnLabel("#heroFindBtn", t.heroFindBtn);
+  setBtnLabel("#heroPublishBtn", t.heroPublishBtn);
+  setBtnLabel("#heroParcelBtn", t.heroParcelBtn);
+  setBtnLabel("#heroMapBtn", t.heroMapBtn);
+  setBtnLabel("#heroInstallBtn", t.heroInstallBtn);
   if ($("#heroPopRoute")) $("#heroPopRoute").textContent = t.heroPopRoute;
   if ($("#heroDepLabel")) $("#heroDepLabel").textContent = t.heroDepLabel;
   if ($("#heroArrLabel")) $("#heroArrLabel").textContent = t.heroArrLabel;
   if ($("#heroEcoLabel")) $("#heroEcoLabel").textContent = t.heroEcoLabel;
 
-  if ($("#homeSearchHeading")) $("#homeSearchHeading").textContent = t.homeSearchHeading;
-  if ($("#lblHomeFrom")) $("#lblHomeFrom").textContent = t.lblHomeFrom;
-  if ($("#lblHomeTo")) $("#lblHomeTo").textContent = t.lblHomeTo;
-  if ($("#lblHomeDate")) $("#lblHomeDate").textContent = t.lblHomeDate;
-  if ($("#lblHomePassengers")) $("#lblHomePassengers").textContent = t.lblHomePassengers;
-  if ($("#btnHomeSearch")) $("#btnHomeSearch").textContent = t.btnHomeSearch;
-  if ($("#btnHomeReset")) $("#btnHomeReset").textContent = t.btnHomeReset;
-  if ($("#homeVipHeading")) $("#homeVipHeading").textContent = t.homeVipHeading;
+  setBtnLabel("#homeSearchHeading", t.homeSearchHeading);
+  setBtnLabel("#lblHomeFrom", t.lblHomeFrom);
+  setBtnLabel("#lblHomeTo", t.lblHomeTo);
+  setBtnLabel("#lblHomeDate", t.lblHomeDate);
+  setBtnLabel("#lblHomeTime", t.lblHomeTime);
+  setBtnLabel("#lblHomePassengers", t.lblHomePassengers);
+  setBtnLabel("#btnHomeSearch", t.btnHomeSearch);
+  setBtnLabel("#btnHomeReset", t.btnHomeReset);
+  setBtnLabel("#btnHomeSearchMap", t.btnHomeSearchMap);
+  setBtnLabel("#homeVipHeading", t.homeVipHeading);
 
-  if ($("#rtabFind")) $("#rtabFind").textContent = t.navFind;
-  if ($("#rtabPublish")) $("#rtabPublish").textContent = t.navPublish;
-  if ($("#rtabParcels")) $("#rtabParcels").textContent = t.navParcels;
+  setBtnLabel("#rtabFind", t.navFind);
+  setBtnLabel("#rtabPublish", t.navPublish);
+  setBtnLabel("#rtabParcels", t.navParcels);
+  if ($("#rtabPassengers")) {
+    setBtnLabel("#rtabPassengers", lang === "kg" ? "Жүргүнчүлөр (Унаа издөө)" : (lang === "en" ? "Passengers (Looking for car)" : (lang === "zh" ? "乘客需求" : "Ищут машину (Пассажиры)")));
+  }
 
   if ($("#profilePageTitle")) $("#profilePageTitle").textContent = t.profilePageTitle;
   if ($("#profileEyebrow")) $("#profileEyebrow").textContent = t.profileEyebrow;
@@ -6836,63 +7148,63 @@ function applyLanguage(lang) {
   // Расширенный полный перевод карты, форм, баланса и уведомлений
   const extraDict = {
     kg: {
-      btnStartTrip: "🚀 Сапарды баштоо",
-      btnStopTrip: "🏁 Сапарды бүтүрүү",
-      btnRecenterMap: "🎯 Ортолоо",
-      btnToggleTripSheet: "Свернуть",
-      btnMarkDeadZoneQuick: "📵 Байланышсыз аймакты белгилөө",
+      btnStartTrip: "Сапарды баштоо",
+      btnStopTrip: "Сапарды бүтүрүү",
+      btnRecenterMap: "Ортолоо",
+      btnToggleTripSheet: "Жыйноо",
+      btnMarkDeadZoneQuick: "Байланышсыз аймакты белгилөө",
       lblRouteReady: "Маршрут даяр",
       lblSearchMapPlaceholder: "Кыргызстандын шаарларын, айылдарын, көчөлөрүн издөө...",
       publishHeading: "Жаңы сапар жарыялоо",
       publishSubmitBtn: "Жарыялоо",
       parcelsHeading: "Посылкалар",
       balanceTitle: "Менин балансым",
-      balanceTopupBtn: "➕ Балансты толуктоо",
+      balanceTopupBtn: "Балансты толуктоо",
       notifsTitle: "Билдирмелер"
     },
     ru: {
-      btnStartTrip: "🚀 Начать поездку",
-      btnStopTrip: "🏁 Завершить поездку",
-      btnRecenterMap: "🎯 Центрировать",
+      btnStartTrip: "Начать поездку",
+      btnStopTrip: "Завершить поездку",
+      btnRecenterMap: "Центрировать",
       btnToggleTripSheet: "Свернуть",
-      btnMarkDeadZoneQuick: "📵 Отметить зону без связи",
+      btnMarkDeadZoneQuick: "Отметить зону без связи",
       lblRouteReady: "Маршрут готов к поездке",
       lblSearchMapPlaceholder: "Поиск городов, сел, улиц Кыргызстана...",
       publishHeading: "Опубликовать новую поездку",
       publishSubmitBtn: "Опубликовать поездку",
       parcelsHeading: "Посылки",
       balanceTitle: "Мой баланс",
-      balanceTopupBtn: "➕ Пополнить баланс",
+      balanceTopupBtn: "Пополнить баланс",
       notifsTitle: "Уведомления"
     },
     en: {
-      btnStartTrip: "🚀 Start trip",
-      btnStopTrip: "🏁 End trip",
-      btnRecenterMap: "🎯 Recenter",
+      btnStartTrip: "Start trip",
+      btnStopTrip: "End trip",
+      btnRecenterMap: "Recenter",
       btnToggleTripSheet: "Collapse",
-      btnMarkDeadZoneQuick: "📵 Report no service zone",
+      btnMarkDeadZoneQuick: "Report no service zone",
       lblRouteReady: "Route is ready",
       lblSearchMapPlaceholder: "Search Kyrgyzstan cities, villages, streets...",
       publishHeading: "Publish a ride",
       publishSubmitBtn: "Publish ride",
       parcelsHeading: "Parcels",
       balanceTitle: "My Balance",
-      balanceTopupBtn: "➕ Top up balance",
+      balanceTopupBtn: "Top up balance",
       notifsTitle: "Notifications"
     },
     zh: {
-      btnStartTrip: "🚀 开始行程",
-      btnStopTrip: "🏁 结束行程",
-      btnRecenterMap: "🎯 居中",
+      btnStartTrip: "开始行程",
+      btnStopTrip: "结束行程",
+      btnRecenterMap: "居中",
       btnToggleTripSheet: "收起",
-      btnMarkDeadZoneQuick: "📵 标记无信号区域",
+      btnMarkDeadZoneQuick: "标记无信号区域",
       lblRouteReady: "路线已准备就绪",
       lblSearchMapPlaceholder: "搜索吉尔吉斯斯坦城市、村庄、街道...",
       publishHeading: "发布新行程",
       publishSubmitBtn: "发布行程",
       parcelsHeading: "包裹",
       balanceTitle: "我的余额",
-      balanceTopupBtn: "➕ 充值余额",
+      balanceTopupBtn: "充值余额",
       notifsTitle: "通知"
     }
   };
@@ -6904,56 +7216,56 @@ function applyLanguage(lang) {
   if (document.getElementById("btnMarkDeadZoneQuick")) document.getElementById("btnMarkDeadZoneQuick").title = ed.btnMarkDeadZoneQuick;
   if (document.getElementById("lblRouteReady")) document.getElementById("lblRouteReady").textContent = ed.lblRouteReady;
   if (document.getElementById("mapSearchInput")) document.getElementById("mapSearchInput").placeholder = ed.lblSearchMapPlaceholder;
-  if (document.getElementById("btnSubmitTopupReq")) document.getElementById("btnSubmitTopupReq").textContent = lang === "kg" ? "Өтүнмө жөнөтүү" : (lang === "en" ? "Submit request" : "Отправить заявку");
+  if (document.getElementById("btnSubmitTopupReq")) document.getElementById("btnSubmitTopupReq").textContent = lang === "kg" ? "Өтүнмө жөнөтүү" : (lang === "en" ? "Submit request" : (lang === "zh" ? "提交申请" : "Отправить заявку"));
 
   // Переводы для категории «Женские поездки» и верификации
   const womenDict = {
     kg: {
-      catAll: "🚗 Бардык сапарлар",
-      catWomen: "🌸 Айымдар үчүн (Женские)",
-      catParcels: "📦 Посылка жөнөтүү",
-      womenCheckbox: "🌸 Айымдар үчүн гана (айдоочу жана жүргүнчүлөр — аялдар гана)",
-      womenPublish: "🌸 «Айымдар үчүн» сапары (Только для женщин)",
+      catAll: "Айдоочулар (сапарлар)",
+      catPass: "Жүргүнчүлөр (унаа издөө)",
+      catWomen: "Айымдар үчүн",
+      womenCheckbox: "Айымдар үчүн гана (айдоочу жана жүргүнчүлөр — аялдар гана)",
+      womenPublish: "«Айымдар үчүн» сапары (Только для женщин)",
       profGender: "Жынысы:",
       profVerif: "Профилди текшерүү:",
-      btnVerifyWomen: "🌸 Айым профилин жана өздүгүн тастыктоо"
+      btnVerifyWomen: "Айым профилин тастыктоо"
     },
     ru: {
-      catAll: "🚗 Все поездки",
-      catWomen: "🌸 Женские поездки (Айымдар үчүн)",
-      catParcels: "📦 Передать посылку",
-      womenCheckbox: "🌸 Только женские поездки (водитель и пассажиры — только женщины)",
-      womenPublish: "🌸 Поездка «Только для женщин» (Айымдар үчүн)",
+      catAll: "Водители (поездки)",
+      catPass: "Пассажиры (ищут машину)",
+      catWomen: "Женские поездки (Айымдар үчүн)",
+      womenCheckbox: "Только женские поездки (водитель и пассажиры — только женщины)",
+      womenPublish: "Поездка «Только для женщин» (Айымдар үчүн)",
       profGender: "Пол:",
       profVerif: "Проверка профиля:",
-      btnVerifyWomen: "🌸 Подтвердить женский профиль и личность"
+      btnVerifyWomen: "Подтвердить женский профиль и личность"
     },
     en: {
-      catAll: "🚗 All Rides",
-      catWomen: "🌸 Women Only Rides",
-      catParcels: "📦 Send Parcel",
-      womenCheckbox: "🌸 Women only (drivers and passengers are women only)",
-      womenPublish: "🌸 Women-only trip",
+      catAll: "Drivers (Rides)",
+      catPass: "Passengers (Requests)",
+      catWomen: "Women Only Rides",
+      womenCheckbox: "Women only (drivers and passengers are women only)",
+      womenPublish: "Women-only trip",
       profGender: "Gender:",
       profVerif: "Profile Verification:",
-      btnVerifyWomen: "🌸 Verify Women Identity & Profile"
+      btnVerifyWomen: "Verify Women Identity & Profile"
     },
     zh: {
-      catAll: "🚗 所有行程",
-      catWomen: "🌸 女性专线",
-      catParcels: "📦 寄送包裹",
-      womenCheckbox: "🌸 仅限女性（司机与乘客均为女性）",
-      womenPublish: "🌸 仅限女性行程",
+      catAll: "司机行程",
+      catPass: "乘客找车",
+      catWomen: "女性专线",
+      womenCheckbox: "仅限女性（司机与乘客均为女性）",
+      womenPublish: "仅限女性行程",
       profGender: "性别:",
       profVerif: "身份验证:",
-      btnVerifyWomen: "🌸 验证女性身份"
+      btnVerifyWomen: "验证女性身份"
     }
   };
 
   const wd = womenDict[lang] || womenDict.ru;
-  if (document.getElementById("catBtnAll")) document.getElementById("catBtnAll").textContent = wd.catAll;
-  if (document.getElementById("catBtnWomen")) document.getElementById("catBtnWomen").textContent = wd.catWomen;
-  if (document.getElementById("catBtnParcels")) document.getElementById("catBtnParcels").textContent = wd.catParcels;
+  setBtnLabel("#catBtnAll", wd.catAll);
+  setBtnLabel("#catBtnPassengers", wd.catPass);
+  setBtnLabel("#catBtnWomen", wd.catWomen);
   if (document.getElementById("lblProfGender")) document.getElementById("lblProfGender").textContent = wd.profGender;
   if (document.getElementById("lblProfVerification")) document.getElementById("lblProfVerification").textContent = wd.profVerif;
   if (document.getElementById("btnRequestVerifyWomen")) document.getElementById("btnRequestVerifyWomen").textContent = wd.btnVerifyWomen;
@@ -7014,11 +7326,24 @@ function applyLanguage(lang) {
   const btnConfBank = document.getElementById("btnConfirmBankPayment");
   if (btnConfBank) btnConfBank.textContent = lang === "kg" ? "МБанк / О!Деньги аркылуу төлөдүм" : (lang === "en" ? "I paid via MBank / O!Dengi" : (lang === "zh" ? "我已通过 MBank / O!Dengi 支付" : "Я оплатил(а) через МБанк / О!Деньги"));
 
-  // Вкладки главной страницы (Поездки / Посылки)
+  // Перевод заголовка и карточек «Возможности» на главной странице
+  const secEyebrow = document.querySelector("#homePage .section-heading .eyebrow");
+  const secH2 = document.querySelector("#homePage .section-heading h2");
+  const secP = document.querySelector("#homePage .section-heading p");
+  if (secEyebrow) secEyebrow.textContent = lang === "kg" ? "МҮМКҮНЧҮЛҮКТӨР" : (lang === "en" ? "FEATURES" : (lang === "zh" ? "功能服务" : "ВОЗМОЖНОСТИ"));
+  if (secH2) secH2.textContent = lang === "kg" ? "Кайда бара жатасыз?" : (lang === "en" ? "Where are you heading?" : (lang === "zh" ? "您要去哪里？" : "Куда ты направляешься?"));
+  if (secP) secP.textContent = lang === "kg" ? "Керектүү багытты жана кызматты тандаңыз." : (lang === "en" ? "Choose what you need today." : (lang === "zh" ? "选择今天所需的出行服务。" : "Выбирай, что хочешь сделать сегодня."));
+
+  const passLead = document.querySelector("#homePassengersSection p");
+  if (passLead) passLead.textContent = lang === "kg" ? "Унаа издеп жаткан жүргүнчүлөр:" : (lang === "en" ? "Passengers looking for a ride:" : (lang === "zh" ? "正在找车的乘客：" : "Пассажиры, которые опубликовали заявку «Ищу машину»:"));
+
+  // Вкладки главной страницы (Водители / Пассажиры / Посылки) с сохранением счётчиков
   const tabRides = document.getElementById("tabHomeRides");
-  if (tabRides) tabRides.textContent = lang === "kg" ? "🚗 Жүргүнчүлөр" : (lang === "en" ? "🚗 Rides" : (lang === "zh" ? "🚗 行程" : "🚗 Поездки"));
+  if (tabRides) setBtnLabel("#tabHomeRides", t.tabRides);
+  const tabPass = document.getElementById("tabHomePassengers");
+  if (tabPass) setBtnLabel("#tabHomePassengers", t.tabPassengers);
   const tabParcels = document.getElementById("tabHomeParcels");
-  if (tabParcels) tabParcels.textContent = lang === "kg" ? "📦 Посылкалар" : (lang === "en" ? "📦 Parcels" : (lang === "zh" ? "📦 包裹" : "📦 Посылки"));
+  if (tabParcels) setBtnLabel("#tabHomeParcels", t.tabParcels);
 
   loadHomeContent();
 }
@@ -7071,6 +7396,12 @@ async function loadHomePassengers(filters = {}) {
       return;
     }
 
+    const seatsTxt = currentLang === "kg" ? "адам" : (currentLang === "en" ? "ppl" : (currentLang === "zh" ? "人" : "чел."));
+    const callTxt = currentLang === "kg" ? "Чалуу" : (currentLang === "en" ? "Call" : (currentLang === "zh" ? "电话" : "Позвонить"));
+    const writeTxt = currentLang === "kg" ? "Жазуу" : (currentLang === "en" ? "Chat" : (currentLang === "zh" ? "发信息" : "Написать"));
+    const svgCal = '<svg class="ui-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+    const svgUser = '<svg class="ui-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+
     container.innerHTML = filtered.map(r => {
       const isVip = Boolean(r.isVip);
       return `
@@ -7080,33 +7411,33 @@ async function loadHomePassengers(filters = {}) {
               <span>${escapeHTML(r.fromCity)}</span>
               <span style="color: var(--green);">➔</span>
               <span>${escapeHTML(r.toCity)}</span>
-              ${isVip ? '<span class="vip-badge" style="margin-left: 6px;">👑 VIP</span>' : ''}
+              ${isVip ? '<span class="vip-badge" style="margin-left: 6px;">VIP</span>' : ''}
             </div>
-            <span style="font-size: 12px; font-weight: 800; background: #ecfdf5; color: #047857; padding: 3px 8px; border-radius: 6px;">
-              👥 ${r.passengersCount || 1} чел.
+            <span class="seats-pill-muted">
+              ${r.passengersCount || 1} ${seatsTxt}
             </span>
           </div>
 
-          <div style="font-size: 13px; color: #475569; margin: 6px 0;">
-            📅 <b>${escapeHTML(r.date)}</b> ${r.time ? 'в ' + escapeHTML(r.time) : ''}
+          <div class="card-meta-line">
+            ${svgCal} <b>${escapeHTML(r.date)}</b> ${r.time ? escapeHTML(r.time) : ''}
           </div>
 
-          <div style="background: #f8fafc; border-left: 3px solid #059669; padding: 8px 12px; border-radius: 6px; font-size: 13px; color: #1e293b; line-height: 1.4; margin-bottom: 10px;">
-            💬 «${escapeHTML(r.comment || 'Ищу попутную машину по маршруту.')}»
+          <div class="card-quote-box">
+            «${escapeHTML(r.comment || 'Ищу попутную машину по маршруту.')}»
           </div>
 
-          <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #f1f5f9; padding-top: 8px; gap: 8px; flex-wrap: wrap;">
-            <div style="font-size: 13px; font-weight: 700; color: #0f172a;">
-              👤 ${escapeHTML(r.passengerName || 'Пассажир')}
+          <div class="card-driver-footer">
+            <div class="card-driver-name">
+              ${svgUser} ${escapeHTML(r.passengerName || 'Пассажир')}
             </div>
             <div style="display: flex; gap: 6px;">
               ${r.passengerPhone ? `
-                <a href="tel:${encodeURIComponent(r.passengerPhone)}" class="secondary-button small" style="text-decoration: none; padding: 4px 10px; font-size: 12px; font-weight: 700;">
-                  📞 Позвонить
+                <a href="tel:${encodeURIComponent(r.passengerPhone)}" class="secondary-button small" style="text-decoration: none; padding: 5px 10px; font-size: 12px; font-weight: 700;">
+                  ${callTxt}
                 </a>
               ` : ''}
-              <button type="button" class="primary-button small" onclick="window.startChatWithPassenger('${r.passengerId}', '${r.id}')" style="background: #059669; padding: 4px 10px; font-size: 12px; font-weight: 700;">
-                💬 Написать
+              <button type="button" class="primary-button small" onclick="window.startChatWithPassenger('${r.passengerId}', '${r.id}')" style="padding: 5px 10px; font-size: 12px; font-weight: 700;">
+                ${writeTxt}
               </button>
             </div>
           </div>
@@ -7139,19 +7470,25 @@ async function loadHomeRides(filters = {}) {
     if (countEl) countEl.textContent = rides.length;
 
     if (rides.length === 0) {
+      const noCarsTitle = currentLang === "kg" ? "Азырынча ылайыктуу машина жок" : (currentLang === "en" ? "No matching rides found yet" : (currentLang === "zh" ? "暂未找到合适车辆" : "Подходящих машин пока не найдено"));
+      const noCarsDesc = currentLang === "kg" ? "Бул багыт боюнча сапар чыкканда сизге дароо билдирме келет. Өтүнмө калтырыңыз!" : (currentLang === "en" ? "Leave a ride request and we will notify you as soon as a car appears." : (currentLang === "zh" ? "留下找车申请，有合适行程时我们会立即通知您。" : "Оставьте заявку на поиск машины — мы сразу уведомим вас при появлении подходящей поездки!"));
+      const leaveReqLbl = currentLang === "kg" ? "Унаа издөөгө өтүнмө калтыруу" : (currentLang === "en" ? "Leave ride request" : (currentLang === "zh" ? "发布找车申请" : "Оставить заявку на поиск машины"));
+      const pubOwnLbl = currentLang === "kg" ? "Өзүм сапар жарыялоо" : (currentLang === "en" ? "Publish ride as driver" : (currentLang === "zh" ? "我来发布行程" : "Опубликовать поездку водителем"));
       container.innerHTML = `
-        <div class="empty-state car-search-empty-state" style="grid-column: 1 / -1; padding: 40px 20px;">
-          <div style="font-size: 42px; margin-bottom: 10px;">🚙</div>
-          <h3>${currentLang === "kg" ? "Азырынча ылайыктуу машина жок" : "Подходящих машин пока не найдено"}</h3>
+        <div class="empty-state car-search-empty-state" style="grid-column: 1 / -1; padding: 36px 20px;">
+          <div style="margin-bottom: 10px; color: #059669;">
+            <svg class="ui-svg" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>
+          </div>
+          <h3>${noCarsTitle}</h3>
           <p style="max-width: 440px; margin: 0 auto 16px; color: #64748b;">
-            ${currentLang === "kg" ? "Бул багыт боюнча сапар чыкканда сизге дароо билдирме келет. Өтүнмө калтырыңыз!" : "Оставьте заявку на поиск машины — мы сразу уведомим вас при появлении подходящей поездки!"}
+            ${noCarsDesc}
           </p>
           <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
             <button type="button" class="primary-button btn-save-ride-request btn-open-request-modal">
-              🔔 ${currentLang === "kg" ? "Унаа издөөгө өтүнмө калтыруу" : "Оставить заявку на поиск машины"}
+              ${leaveReqLbl}
             </button>
             <button type="button" class="secondary-button" data-page="publish">
-              ${currentLang === "kg" ? "🚗 Өзүм сапар жарыялоо" : "🚗 Опубликовать поездку водителем"}
+              ${pubOwnLbl}
             </button>
           </div>
         </div>
@@ -7159,11 +7496,20 @@ async function loadHomeRides(filters = {}) {
       return;
     }
 
+    const svgCar = '<svg class="ui-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>';
+    const svgCal = '<svg class="ui-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+    const svgClock = '<svg class="ui-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
+    const svgUser = '<svg class="ui-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+
     container.innerHTML = rides.map(ride => {
       const isVip = Boolean(ride.isVip);
       const isMyRide = currentUser && currentUser.id === ride.driverId;
       const seatsLeft = Number(ride.seats) || 0;
       const isFull = seatsLeft <= 0;
+      const negLabel = currentLang === "kg" ? "Келишимдүү" : (currentLang === "en" ? "Negotiable" : (currentLang === "zh" ? "面议" : "Договорная"));
+      const fullLabel = currentLang === "kg" ? "Орундар жок" : (currentLang === "en" ? "No seats left" : (currentLang === "zh" ? "已满座" : "Все места заняты"));
+      const freeLabel = currentLang === "kg" ? `Бош: ${seatsLeft} орун` : (currentLang === "en" ? `Available: ${seatsLeft}` : (currentLang === "zh" ? `余座: ${seatsLeft}` : `Свободно: ${seatsLeft} мест`));
+      const driverTitle = currentLang === "kg" ? "Айдоочу" : (currentLang === "en" ? "Driver" : (currentLang === "zh" ? "司机" : "Водитель"));
 
       return `
         <article class="card-item ${isVip ? 'is-vip' : ''}">
@@ -7172,64 +7518,76 @@ async function loadHomeRides(filters = {}) {
               <span>${escapeHTML(ride.fromCity)}</span>
               <span style="color: var(--green);">➔</span>
               <span>${escapeHTML(ride.toCity)}</span>
-              ${isVip ? '<span class="vip-badge" style="margin-left: 6px;">🔥 VIP СРОЧНО</span>' : ''}
+              ${isVip ? '<span class="vip-badge" style="margin-left: 6px;">VIP</span>' : ''}
+              ${ride.isWomenOnly ? '<span class="women-badge">Айымдар үчүн</span>' : ''}
             </div>
-            <div class="card-price">${(ride.isNegotiable || ride.price === "Договорная" || Number(ride.price) === 0) ? '🤝 Договорная' : escapeHTML(ride.price) + ' сом'}</div>
+            <div class="card-price">${(ride.isNegotiable || ride.price === "Договорная" || Number(ride.price) === 0) ? negLabel : escapeHTML(ride.price) + ' сом'}</div>
           </div>
 
-          <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; margin-bottom: 8px;">
+          <div class="card-vehicle-row">
             ${getCarClassBadge(ride.carClass)}
             ${ride.carPlate ? `<span class="car-plate-badge">${escapeHTML(ride.carPlate)}</span>` : ""}
-            <span style="font-size: 13px; font-weight: 600; color: #334155;">🚗 ${escapeHTML(ride.carBrand || "")} ${escapeHTML(ride.carModel || ride.car || "Авто")}</span>
-            ${ride.carColor ? `<span class="car-color-tag">🎨 ${escapeHTML(ride.carColor)}</span>` : ""}
+            <span class="card-car-name">${svgCar} ${escapeHTML(ride.carBrand || "")} ${escapeHTML(ride.carModel || ride.car || "Авто")}</span>
+            ${ride.carColor ? `<span class="car-color-tag">${escapeHTML(ride.carColor)}</span>` : ""}
           </div>
 
           <div class="card-details-grid">
-            <div>📅 ${escapeHTML(ride.date)}</div>
-            <div>🕒 ${escapeHTML(ride.time || "Удобное")}</div>
+            <div class="card-detail-item">${svgCal} ${escapeHTML(ride.date)}</div>
+            <div class="card-detail-item">${svgClock} ${escapeHTML(ride.time || "Удобное")}</div>
             <div style="grid-column: span 2;">
               <span class="seats-badge ${isFull ? 'full' : ''}">
-                💺 ${isFull ? 'Все места заняты' : `Свободно: ${seatsLeft} ${currentLang === "kg" ? "орун" : "мест"}`}
+                ${isFull ? fullLabel : freeLabel}
               </span>
             </div>
           </div>
-          <div style="font-size: 14px; color: #495057; border-top: 1px solid #f8f9fa; padding-top: 8px;">
-            <strong>👤 ${currentLang === "kg" ? "Айдоочу" : "Водитель"}:</strong> ${escapeHTML(ride.driverName)} · 📞 <a href="tel:${escapeHTML(ride.phone)}" style="color: var(--green); text-decoration: none; font-weight: 700;">${escapeHTML(ride.phone)}</a>
+          <div class="card-driver-row">
+            ${svgUser} <strong>${driverTitle}:</strong> ${escapeHTML(ride.driverName)} · <a href="tel:${escapeHTML(ride.phone)}" style="color: var(--green); text-decoration: none; font-weight: 700;">${escapeHTML(ride.phone)}</a>
           </div>
-          ${ride.comment ? `<p style="font-size: 13px; color: #6c757d; margin: 0; font-style: italic;">«${escapeHTML(ride.comment)}»</p>` : ""}
+          ${ride.comment ? `<p class="card-comment">«${escapeHTML(ride.comment)}»</p>` : ""}
           ${isMyRide ? `
-            <div style="margin-top: 6px; display: flex; flex-direction: column; gap: 6px;">
+            <div style="margin-top: 8px; display: flex; flex-direction: column; gap: 6px;">
               ${!isVip ? `
                 <button type="button" class="btn-boost-vip boost-ride-btn" data-ride-id="${ride.id}" style="width: 100%; justify-content: center;">
-                  🔥 Поднять поездку в VIP (50 сом)
+                  Поднять в VIP (50 сом)
                 </button>
               ` : `
-                <div style="color: #059669; font-size: 13px; font-weight: 700; text-align: center; padding: 4px;">✓ Ваша поездка закреплена в VIP топе</div>
+                <div style="color: #059669; font-size: 13px; font-weight: 700; text-align: center; padding: 4px;">Закреплено в VIP топе</div>
               `}
               <div style="display: flex; gap: 6px;">
                 <button type="button" class="secondary-button btn-archive-my-ride" data-ride-id="${ride.id}" style="flex: 1; font-size: 12px; padding: 6px; color: #065f46; border-color: #a7f3d0; background: #ecfdf5;">
-                  ✅ Клиенты найдены (в архив)
+                  Клиенты найдены (в архив)
                 </button>
                 <button type="button" class="secondary-button btn-delete-my-ride" data-ride-id="${ride.id}" style="font-size: 12px; padding: 6px 10px; color: #dc2626; border-color: #fca5a5; background: #fef2f2;">
-                  🗑️ Удалить
+                  Удалить
                 </button>
               </div>
             </div>
           ` : (currentUser && currentUser.role === 'admin' ? `
             <div style="margin-top: 6px;">
               <button type="button" class="secondary-button btn-delete-my-ride" data-ride-id="${ride.id}" style="width: 100%; font-size: 12px; padding: 6px; color: #dc2626; border-color: #fca5a5; background: #fef2f2;">
-                🗑️ Удалить поездку (Администратор)
+                Удалить поездку (Администратор)
               </button>
             </div>
           ` : '')}
+          ${(() => {
+            const callLbl = currentLang === "kg" ? "Чалуу" : (currentLang === "en" ? "Call" : (currentLang === "zh" ? "电话" : "Позвонить"));
+            const chatLbl = currentLang === "kg" ? "Жазуу" : (currentLang === "en" ? "Chat" : (currentLang === "zh" ? "发信息" : "Написать"));
+            const bookLbl = currentLang === "kg" ? "Брондоо" : (currentLang === "en" ? "Book seat" : (currentLang === "zh" ? "预订座位" : "Забронировать"));
+            return `
           <div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
-            <a href="tel:${escapeHTML(ride.phone)}" class="primary-button" style="text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: 1; min-width: 120px;">
-              📞 ${currentLang === "kg" ? "Чалуу" : (currentLang === "en" ? "Call" : (currentLang === "zh" ? "电话" : "Позвонить"))}
+            ${!isMyRide && !isFull ? `
+              <button type="button" class="primary-button book-ride-button" data-ride-id="${ride.id}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 1.2; min-width: 135px;">
+                ${bookLbl}
+              </button>
+            ` : ''}
+            <a href="tel:${escapeHTML(ride.phone)}" class="${(!isMyRide && !isFull) ? 'secondary-button' : 'primary-button'}" style="text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 1; min-width: 110px;">
+              ${callLbl}
             </a>
-            <button type="button" class="secondary-button" onclick="window.startChatWithDriver('${ride.id}')" style="display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: 1; min-width: 120px;">
-              💬 ${currentLang === "kg" ? "Жазуу" : (currentLang === "en" ? "Chat" : (currentLang === "zh" ? "发信息" : "Написать"))}
+            <button type="button" class="secondary-button" onclick="window.startChatWithDriver('${ride.id}')" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 1; min-width: 110px;">
+              ${chatLbl}
             </button>
-          </div>
+          </div>`;
+          })()}
         </article>
       `;
     }).join("");
@@ -7884,64 +8242,7 @@ document.querySelectorAll(".rides-subtab-btn").forEach(btn => {
   });
 });
 
-// 5. ДИАЛОГ С ВОДИТЕЛЕМ ("💬 Договориться")
-window.startChatWithDriver = async function(rideId) {
-  if (!currentUser) {
-    showToast("Сначала войдите в аккаунт, чтобы написать водителю.");
-    showPage("auth");
-    return;
-  }
-
-  const rides = LocalDB.get("rides", []);
-  const ride = rides.find(r => r.id === Number(rideId));
-  if (!ride) {
-    showToast("Поездка не найдена.");
-    return;
-  }
-
-  if (currentUser.id === ride.driverId) {
-    showToast("Это ваша собственная поездка.");
-    return;
-  }
-
-  // Проверяем существующие бронирования/переписки
-  const bookings = LocalDB.get("bookings", []);
-  let existingBooking = bookings.find(b => b.rideId === ride.id && b.passengerId === currentUser.id);
-
-  if (!existingBooking) {
-    // Создаем предварительный чат-диалог (запрос на бронирование/договорённость)
-    existingBooking = {
-      id: Date.now(),
-      rideId: ride.id,
-      ride,
-      passengerId: currentUser.id,
-      passengerName: currentUser.name,
-      passengerPhone: currentUser.phone || "",
-      seats: 1,
-      totalPrice: ride.price || 0,
-      status: "inquiry",
-      createdAt: new Date().toISOString()
-    };
-    bookings.unshift(existingBooking);
-    LocalDB.set("bookings", bookings);
-
-    // Добавляем стартовое системное сообщение
-    const messages = LocalDB.get("messages", []);
-    messages.push({
-      id: Date.now(),
-      bookingId: existingBooking.id,
-      senderId: currentUser.id,
-      senderName: currentUser.name,
-      body: "Здравствуйте! Я интересуюсь поездкой " + ride.fromCity + " ➔ " + ride.toCity + " на " + ride.date + ". Можно договориться?",
-      createdAt: new Date().toISOString(),
-      read: false
-    });
-    LocalDB.set("messages", messages);
-  }
-
-  pendingChatBookingId = existingBooking.id;
-  showPage("messages");
-};
+// 5. ДИАЛОГ С ВОДИТЕЛЕМ (единая функция определена выше с полной облачной синхронизацией)
 
 // 6. МОДАЛЬНОЕ ОКНО ПЛАТНОГО ПРОДВИЖЕНИЯ 🚀 (50 СОМ / 100 СОМ / 150 СОМ)
 window.openPromoModal = function(rideId) {
@@ -9548,39 +9849,44 @@ const REAL_CELLULAR_SECTORS = [
   }
 ];
 
-// Инициализация карты (Официальная картография 2ГИС с поддержкой MapGL и Leaflet)
+// Инициализация карты (Официальная картография 2ГИС с локальным Leaflet и резервом OpenStreetMap)
 function initGisMapCore() {
   const container = document.getElementById("interactiveGisMap");
   if (!container) return;
 
+  if (typeof L === "undefined") {
+    showToast("Модуль карты ещё загружается. Проверьте соединение.", true);
+    return;
+  }
+
   const twogisKey = window.TWOGIS_MAPGL_KEY || localStorage.getItem("twogis_mapgl_key") || "7cc87f58-d839-4096-aa21-e6e0188d20c6";
 
-  if (!gisMap && typeof L !== "undefined") {
+  if (!gisMap) {
     gisMap = L.map("interactiveGisMap", {
       zoomControl: false,
-      attributionControl: true
+      attributionControl: true,
+      preferCanvas: true
     }).setView([42.8765, 74.6070], 12);
 
-    // Подключение официального слоя тайлов 2ГИС с активным проверенным API-ключом
+    // Базовый слой OpenStreetMap (гарантирует видимость карты на Android даже при задержке 2ГИС)
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap",
+      subdomains: ["a", "b", "c"],
+      maxZoom: 19
+    }).addTo(gisMap);
+
+    // Официальный слой тайлов 2ГИС поверх базового слоя
     const twogisTileUrl = "https://tile{s}.maps.2gis.com/tiles?x={x}&y={y}&z={z}&v=1&key=" + encodeURIComponent(twogisKey);
     const twogisLayer = L.tileLayer(twogisTileUrl, {
       attribution: "&copy; 2ГИС · NurPoput KG",
       subdomains: ["0", "1", "2", "3"],
       maxZoom: 18
     });
-
     twogisLayer.on("tileerror", function() {
-      if (!gisMap._hasFallbackOsm) {
-        gisMap._hasFallbackOsm = true;
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          attribution: "&copy; OpenStreetMap · NurPoput",
-          subdomains: ["a", "b", "c"],
-          maxZoom: 19
-        }).addTo(gisMap);
-      }
+      // OSM базовый слой уже подключен и отображает карту без пустых серых квадратов
     });
-
     twogisLayer.addTo(gisMap);
+
     L.control.scale({ metric: true, imperial: false, position: "bottomleft" }).addTo(gisMap);
     gisMap.is2Gis = true;
 
@@ -9817,14 +10123,20 @@ window.openGisMap = async function(fromCity = "Бишкек", toCity = "Ош", r
 
   initGisMapCore();
 
-  setTimeout(() => {
+  // Многократный пересчёт размера контейнера для надёжного рендера тайлов в Android WebView
+  const refreshMapViewport = () => {
     if (gisMap && typeof gisMap.invalidateSize === "function") {
-      gisMap.invalidateSize();
+      gisMap.invalidateSize(true);
     }
-  }, 250);
+  };
+  refreshMapViewport();
+  setTimeout(refreshMapViewport, 100);
+  setTimeout(refreshMapViewport, 350);
+  setTimeout(refreshMapViewport, 750);
 
   resetTripToPreStartMode();
   await buildMultiRouteOptions(fromCity, toCity);
+  refreshMapViewport();
   requestUserCurrentLocation(false);
   startNetworkTelemetryMonitor();
 };
@@ -9972,7 +10284,7 @@ async function fetchRealRoadRoutes(fromCity, toCity) {
     try {
       const url = baseUrl + c1[1] + "," + c1[0] + ";" + c2[1] + "," + c2[0] + "?overview=full&geometries=geojson&alternatives=true";
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const timeoutId = setTimeout(() => controller.abort(), 4000);
       const res = await fetch(url, { signal: controller.signal });
       clearTimeout(timeoutId);
 
@@ -10145,7 +10457,41 @@ function computeAllRouteVariants(fromCity, toCity) {
   ];
 }
 
-// Построение и отрисовка всех вариантов маршрута
+// Отрисовка маршрута и маркеров на уже готовых вариантах
+function applyRouteVariantsToMap(variants, fromCity, toCity) {
+  if (!gisMap || !variants || !variants.length) return;
+  currentRouteVariants = variants;
+  activeVariantIndex = 0;
+
+  if (gisStartMarker && gisMap.hasLayer(gisStartMarker)) gisMap.removeLayer(gisStartMarker);
+  if (gisEndMarker && gisMap.hasLayer(gisEndMarker)) gisMap.removeLayer(gisEndMarker);
+
+  renderRouteVariantsTabs(currentRouteVariants);
+  drawRoutePolylinesOnMap(currentRouteVariants, activeVariantIndex);
+
+  const activeVar = currentRouteVariants[activeVariantIndex];
+  tripDestinationCoord = activeVar.coords[activeVar.coords.length - 1];
+
+  const startIcon = L.divIcon({
+    className: "gis-pin-start",
+    html: `<div style="background: #059669; color: #fff; padding: 4px 10px; border-radius: 20px; font-weight: 800; font-size: 11px; border: 2px solid #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.25); white-space: nowrap;">A · ${escapeHTML(fromCity)}</div>`,
+    iconSize: [90, 26],
+    iconAnchor: [45, 13]
+  });
+  gisStartMarker = L.marker(activeVar.coords[0], { icon: startIcon }).addTo(gisMap);
+
+  const endIcon = L.divIcon({
+    className: "gis-pin-end",
+    html: `<div style="background: #dc2626; color: #fff; padding: 4px 10px; border-radius: 20px; font-weight: 800; font-size: 11px; border: 2px solid #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.25); white-space: nowrap;">B · ${escapeHTML(toCity)}</div>`,
+    iconSize: [90, 26],
+    iconAnchor: [45, 13]
+  });
+  gisEndMarker = L.marker(activeVar.coords[activeVar.coords.length - 1], { icon: endIcon }).addTo(gisMap);
+
+  selectRouteVariant(0);
+}
+
+// Построение и отрисовка всех вариантов маршрута (мгновенный показ + уточнение по OSRM)
 async function buildMultiRouteOptions(fromCity, toCity) {
   if (!gisMap) return;
 
@@ -10164,47 +10510,24 @@ async function buildMultiRouteOptions(fromCity, toCity) {
   gisCellMarkers.forEach(m => { if (gisMap.hasLayer(m)) gisMap.removeLayer(m); });
   gisCellMarkers = [];
 
-  // Показываем статус построения маршрута
   if (document.getElementById("lblRouteReady")) {
-    document.getElementById("lblRouteReady").textContent = "Расчёт трассы по дорогам Кыргызстана...";
+    document.getElementById("lblRouteReady").textContent = "Маршрут построен по дорогам КР";
   }
 
-  // Получаем реальные варианты маршрута по автодорогам OSRM
-  currentRouteVariants = await fetchRealRoadRoutes(fromCity, toCity);
-  activeVariantIndex = 0;
-
-  // Отрисовка плашек вариантов в интерфейсе
-  renderRouteVariantsTabs(currentRouteVariants);
-
-  // Отрисовка всех линий маршрутов на карте
-  drawRoutePolylinesOnMap(currentRouteVariants, activeVariantIndex);
-
-  // Маркеры старта и финиша
-  const activeVar = currentRouteVariants[activeVariantIndex];
-  tripDestinationCoord = activeVar.coords[activeVar.coords.length - 1];
-
-  const startIcon = L.divIcon({
-    className: "gis-pin-start",
-    html: `<div style="background: #059669; color: #fff; padding: 4px 10px; border-radius: 20px; font-weight: 800; font-size: 11px; border: 2px solid #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.25); white-space: nowrap;">🚩 ${escapeHTML(fromCity)}</div>`,
-    iconSize: [80, 26],
-    iconAnchor: [40, 13]
-  });
-  gisStartMarker = L.marker(activeVar.coords[0], { icon: startIcon }).addTo(gisMap);
-
-  const endIcon = L.divIcon({
-    className: "gis-pin-end",
-    html: `<div style="background: #dc2626; color: #fff; padding: 4px 10px; border-radius: 20px; font-weight: 800; font-size: 11px; border: 2px solid #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.25); white-space: nowrap;">🏁 ${escapeHTML(toCity)}</div>`,
-    iconSize: [80, 26],
-    iconAnchor: [40, 13]
-  });
-  gisEndMarker = L.marker(activeVar.coords[activeVar.coords.length - 1], { icon: endIcon }).addTo(gisMap);
-
-  // Обновление метрик выбранного маршрута
-  selectRouteVariant(0);
-
-  // Отрисовка полезных мест и секторов связи
+  // 1. Сначала мгновенно рисуем опорный маршрут и объекты вдоль дороги, чтобы экран никогда не пустовал
+  const instantVariants = computeAllRouteVariants(fromCity, toCity);
+  applyRouteVariantsToMap(instantVariants, fromCity, toCity);
   renderRealPoisOnMap();
   renderCellularCoverageSectors();
+
+  // 2. Асинхронно запрашиваем детальную трассу OSRM (с коротким таймаутом) и обновляем линии без блокировки
+  fetchRealRoadRoutes(fromCity, toCity).then((realVariants) => {
+    if (!gisMap) return;
+    if (tripCurrentFrom !== fromCity || tripCurrentTo !== toCity) return;
+    if (realVariants && realVariants.length > 0 && realVariants[0].coords?.length > 10) {
+      applyRouteVariantsToMap(realVariants, fromCity, toCity);
+    }
+  }).catch(() => {});
 }
 
 // Отрисовка линий нескольких маршрутов на карте
@@ -11482,6 +11805,21 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btnCloseGisMap")?.addEventListener("click", closeGisMap);
   document.getElementById("navGisMapBtn")?.addEventListener("click", () => openGisMap("Бишкек", "Ош"));
   document.getElementById("heroMapBtn")?.addEventListener("click", () => openGisMap("Бишкек", "Ош"));
+  document.getElementById("btnOpenMapFromRides")?.addEventListener("click", () => {
+    const f = document.getElementById("filterFrom")?.value || "Бишкек";
+    const t = document.getElementById("filterTo")?.value || "Ош";
+    openGisMap(f, t);
+  });
+  document.getElementById("btnHomeSearchMap")?.addEventListener("click", () => {
+    const f = document.getElementById("homeFrom")?.value || "Бишкек";
+    const t = document.getElementById("homeTo")?.value || "Ош";
+    openGisMap(f, t);
+  });
+  window.addEventListener("resize", () => {
+    if (gisMap && document.getElementById("gisMapModal")?.classList.contains("open")) {
+      gisMap.invalidateSize(true);
+    }
+  });
 
   document.addEventListener("click", (e) => {
     const btn = e.target.closest(".btn-view-route-map");
@@ -12327,7 +12665,7 @@ window.startChatWithPassenger = async function(passengerId, reqId) {
 
   const users = LocalDB.get("users_v3", []);
   const passenger = users.find(u => String(u.id) === String(passengerId));
-  const requests = LocalDB.get("ride_requests", []);
+  const requests = [...LocalDB.get("passenger_requests", []), ...LocalDB.get("ride_requests", [])];
   const req = requests.find(r => String(r.id) === String(reqId)) || {};
 
   let bookings = LocalDB.get("bookings", []);
@@ -12370,6 +12708,24 @@ window.startChatWithPassenger = async function(passengerId, reqId) {
       read: false
     });
     LocalDB.set("messages", messages);
+
+    const notifs = LocalDB.get("notifications", []);
+    notifs.unshift({
+      id: Date.now() + 2,
+      userId: Number(passengerId),
+      type: "chat_message",
+      title: "Отклик водителя на вашу заявку",
+      message: (currentUser.name || "Водитель") + ": " + (req.fromCity || "Бишкек") + " ➔ " + (req.toCity || "Ош"),
+      bookingId: threadBooking.id,
+      createdAt: new Date().toISOString(),
+      read: false
+    });
+    LocalDB.set("notifications", notifs);
+  }
+
+  if (typeof CloudSync !== "undefined") {
+    if (CloudSync.hasPulled) CloudSync.pushAll();
+    else CloudSync.pullAll().then(() => CloudSync.pushAll()).catch(() => {});
   }
 
   pendingChatBookingId = threadBooking.id;
