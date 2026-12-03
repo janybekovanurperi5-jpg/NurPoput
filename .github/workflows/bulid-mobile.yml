@@ -1,11 +1,9 @@
 name: Build Nurpoput KG Android
-
 on:
   workflow_dispatch:
   push:
     branches:
       - main
-
 jobs:
   build-android:
     name: Build Android APK & AAB
@@ -13,21 +11,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
           java-version: "21"
-
       - name: Install dependencies
         run: npm install
-
       - name: Prepare web assets and Android project
         run: |
           node << 'EOF'
@@ -45,44 +39,17 @@ jobs:
           let count = 0;
           for (const f of files) {
             if (fs.existsSync(f)) {
-              fs.copyFileSync(f, path.join("www", f));
-              count++;
-            }
-          }
-          const leafletSrc = fs.existsSync(path.join("vendor", "leaflet"))
-            ? path.join("vendor", "leaflet")
-            : path.join("node_modules", "leaflet", "dist");
-          if (fs.existsSync(leafletSrc)) {
-            fs.cpSync(leafletSrc, path.join("www", "vendor", "leaflet"), { recursive: true });
-            console.log("Copied local Leaflet assets to www/vendor/leaflet");
-          }
-          console.log("Copied to www:", count);
-          EOF
-          if [ ! -d "android" ]; then
-            npx cap add android
-          fi
-          node << 'EOF'
-          const fs = require("fs");
-          const manifestPath = "android/app/src/main/AndroidManifest.xml";
-          let xml = fs.readFileSync(manifestPath, "utf8");
-          if (!xml.includes("ACCESS_FINE_LOCATION")) {
-            xml = xml.replace(
-              '<uses-permission android:name="android.permission.INTERNET" />',
-              `<uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-              <uses-permission android:name="android.permission.CAMERA" />
-              <queries>
-                <intent><action android:name="android.intent.action.DIAL" /><data android:scheme="tel" /></intent>
-                <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
-              </queries>`
-            );
             fs.writeFileSync(manifestPath, xml, "utf8");
             console.log("Updated AndroidManifest.xml with GPS, Camera, and Tel permissions.");
           }
+          const gradlePath = "android/app/build.gradle";
+          if (fs.existsSync(gradlePath)) {
+            let gradle = fs.readFileSync(gradlePath, "utf8");
+            gradle = gradle.replace(/versionCode\s+\d+/, "versionCode 2").replace(/versionName\s+"[^"]+"/, 'versionName "1.0.2"');
+            fs.writeFileSync(gradlePath, gradle, "utf8");
+            console.log("Bumped Android versionCode to 2 (1.0.2)");
+          }
           EOF
-
       - name: Generate Android icons and splash
         continue-on-error: true
         run: |
@@ -100,14 +67,12 @@ jobs:
           })();
           EOF
           npx capacitor-assets generate --android
-
       - name: Sync Capacitor and build APK & AAB
         run: |
           npx cap sync android
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug bundleRelease
-
       - name: Upload Android files
         uses: actions/upload-artifact@v4
         with:
