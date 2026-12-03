@@ -49,6 +49,13 @@ jobs:
               count++;
             }
           }
+          const leafletSrc = fs.existsSync(path.join("vendor", "leaflet"))
+            ? path.join("vendor", "leaflet")
+            : path.join("node_modules", "leaflet", "dist");
+          if (fs.existsSync(leafletSrc)) {
+            fs.cpSync(leafletSrc, path.join("www", "vendor", "leaflet"), { recursive: true });
+            console.log("Copied local Leaflet assets to www/vendor/leaflet");
+          }
           console.log("Copied to www:", count);
           EOF
           if [ ! -d "android" ]; then
