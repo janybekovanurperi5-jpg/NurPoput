@@ -22,7 +22,7 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Prepare web assets and iOS project
+      - name: Prepare web assets and clean iOS project
         run: |
           node << 'EOF'
           const fs = require("fs");
@@ -52,9 +52,8 @@ jobs:
           }
           console.log("Copied to www:", count);
           EOF
-          if [ ! -d "ios" ]; then
-            npx cap add ios
-          fi
+          rm -rf ios
+          npx cap add ios
           node << 'EOF'
           const fs = require("fs");
           const pbxPath = "ios/App/App.xcodeproj/project.pbxproj";
@@ -62,8 +61,33 @@ jobs:
             let pbx = fs.readFileSync(pbxPath, "utf8");
             pbx = pbx.replace(/CURRENT_PROJECT_VERSION = \d+;/g, "CURRENT_PROJECT_VERSION = 3;");
             pbx = pbx.replace(/MARKETING_VERSION = [^;]+;/g, "MARKETING_VERSION = 1.0.3;");
+            pbx = pbx.replace(/CODE_SIGN_STYLE = Automatic;/g, "CODE_SIGN_STYLE = Manual;");
             fs.writeFileSync(pbxPath, pbx, "utf8");
-            console.log("Updated iOS version to 1.0.3 (build 3).");
+            console.log("Updated iOS project.pbxproj for manual unsigned build 1.0.3.");
+          }
+          const plistPath = "ios/App/App/Info.plist";
+          if (fs.existsSync(plistPath)) {
+            let plist = fs.readFileSync(plistPath, "utf8");
+            if (!plist.includes("NSLocationWhenInUseUsageDescription")) {
+              const extra = `
+          \t<key>NSLocationWhenInUseUsageDescription</key>
+          \t<string>Приложению NurPoput требуется доступ к геолокации для отображения вашего местоположения на карте и отслеживания поездки.</string>
+          \t<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+          \t<string>Доступ к геолокации используется во время активной поездки для передачи маршрута пассажирам.</string>
+          \t<key>NSCameraUsageDescription</key>
+          \t<string>Камера используется для загрузки фото профиля и документов водителя.</string>
+          \t<key>NSPhotoLibraryUsageDescription</key>
+          \t<string>Доступ к фотогалерее нужен для выбора аватара и фотографий автомобиля.</string>
+          \t<key>LSApplicationQueriesSchemes</key>
+          \t<array>
+          \t\t<string>tel</string>
+          \t\t<string>mailto</string>
+          \t</array>
+          </dict>`;
+              plist = plist.replace(/<\/dict>\s*<\/plist>/, extra + "\n</plist>");
+              fs.writeFileSync(plistPath, plist, "utf8");
+              console.log("Added iOS permissions to Info.plist.");
+            }
           }
           EOF
 
@@ -91,16 +115,23 @@ jobs:
           xcodebuild \
             -project ios/App/App.xcodeproj \
             -scheme App \
+            -derivedDataPath build/DerivedData \
+            -resolvePackageDependencies
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            -archivePath build/NurPoput.xcarchive \
-            archive \
+            -derivedDataPath build/DerivedData \
+            SYMROOT="$PWD/build" \
+            build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_STYLE=Manual
           mkdir -p build/Payload
-          cp -R build/NurPoput.xcarchive/Products/Applications/App.app build/Payload/
+          cp -R build/Release-iphoneos/App.app build/Payload/
           cd build
           zip -r -y NurPoput-v1.0.3-unsigned.ipa Payload
 
