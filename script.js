@@ -1381,6 +1381,16 @@ const CloudSync = {
         }
       }
 
+      // 11. Отзывы о водителях и сервисе (Reviews)
+      const remoteReviews = Array.isArray(cloudData.reviews) ? cloudData.reviews : [];
+      if (remoteReviews.length > 0) {
+        const localReviews = LocalDB.get("reviews", []);
+        const revMap = new Map();
+        localReviews.forEach(r => revMap.set(Number(r.id), r));
+        remoteReviews.forEach(r => revMap.set(Number(r.id), r));
+        LocalDB.set("reviews", Array.from(revMap.values()), false);
+      }
+
       // 9. Синхронизация сквозного баннера поездки
       if (typeof window.syncActiveTripBanner === "function") {
         window.syncActiveTripBanner();
@@ -1454,6 +1464,7 @@ const CloudSync = {
         ride_requests: LocalDB.get("ride_requests", []),
         passenger_requests: LocalDB.get("passenger_requests", []),
         notifications: LocalDB.get("notifications", []),
+        reviews: LocalDB.get("reviews", []),
         topup_requests: LocalDB.get("topup_requests", []),
         transactions: LocalDB.get("transactions", []), 
         deleted_ride_ids: deletedRides,
@@ -6060,9 +6071,9 @@ async function loadProfile() {
                         🗺️ Где машина (карта)
                       </button>
                     ` : ''}
-                    ${isCompleted ? `
-                      <button type="button" class="secondary-button small" onclick="openReviewsModal('ride', '${ride.id}', '${ride.driverName}')">
-                        ⭐ Оценить поездку
+                    ${bStatus === 'confirmed' || isInProgress || isCompleted ? `
+                      <button type="button" class="secondary-button small" onclick="openReviewsModal('driver', '${ride.driverId}', '${escapeHTML(ride.driverName || "Водитель").replace(/'/g, "\\'")}')">
+                        ⭐ Оценить водителя
                       </button>
                     ` : ''}
                   </div>
@@ -7540,8 +7551,17 @@ async function loadHomeRides(filters = {}) {
               </span>
             </div>
           </div>
-          <div class="card-driver-row">
-            ${svgUser} <strong>${driverTitle}:</strong> ${escapeHTML(ride.driverName)} · <a href="tel:${escapeHTML(ride.phone)}" style="color: var(--green); text-decoration: none; font-weight: 700;">${escapeHTML(ride.phone)}</a>
+          <div class="card-driver-row" style="justify-content: space-between;">
+            <div>
+              ${svgUser} <strong>${driverTitle}:</strong> ${escapeHTML(ride.driverName)}
+              <span class="driver-rating-pill" onclick="openReviewsModal('driver', '${ride.driverId}', '${escapeHTML(ride.driverName || "Водитель").replace(/'/g, "\\'")}')" title="Рейтинг и отзывы">
+                ★ ${getDriverRating(ride.driverId).avg} (${getDriverRating(ride.driverId).count})
+              </span>
+              · <a href="tel:${escapeHTML(ride.phone)}" style="color: var(--green); text-decoration: none; font-weight: 700;">${escapeHTML(ride.phone)}</a>
+            </div>
+            <button type="button" class="secondary-button small" onclick="openReviewsModal('driver', '${ride.driverId}', '${escapeHTML(ride.driverName || "Водитель").replace(/'/g, "\\'")}')" style="padding: 4px 10px; font-size: 11px; font-weight: 700;">
+              ${currentLang === "kg" ? "Пикир" : (currentLang === "en" ? "Review" : (currentLang === "zh" ? "评价" : "Отзыв"))}
+            </button>
           </div>
           ${ride.comment ? `<p class="card-comment">«${escapeHTML(ride.comment)}»</p>` : ""}
           ${isMyRide ? `
@@ -10258,12 +10278,41 @@ async function geocodeKyrgyzPlace(name) {
 // Строит точные трассы по реальным автомобильным дорогам Кыргызстана
 // =========================================================================
 
+function filterDistinctWaypoints(rawPts) {
+  const clean = [];
+  rawPts.forEach(pt => {
+    if (!pt || pt.length < 2) return;
+    const prev = clean[clean.length - 1];
+    if (!prev || getDistanceKm(prev[0], prev[1], pt[0], pt[1]) >= 8) {
+      clean.push(pt);
+    }
+  });
+  return clean;
+}
+
+async function queryOsrmAlongWaypoints(pts, baseUrl, controller) {
+  const wp = filterDistinctWaypoints(pts);
+  if (wp.length < 2) return null;
+  const coordStr = wp.map(p => p[1] + "," + p[0]).join(";");
+  const url = baseUrl + coordStr + "?overview=full&geometries=geojson";
+  const res = await fetch(url, { signal: controller.signal });
+  if (!res.ok) return null;
+  const data = await res.json();
+  if (!data || !data.routes || !data.routes.length) return null;
+  const rt = data.routes[0];
+  return {
+    distanceKm: Math.round(rt.distance / 1000),
+    totalMinutes: Math.round(rt.duration / 60),
+    coords: rt.geometry.coordinates.map(pt => [pt[1], pt[0]])
+  };
+}
+
 async function fetchRealRoadRoutes(fromCity, toCity) {
   const c1 = CITY_COORDS[fromCity] || [42.8765, 74.6070];
   const c2 = CITY_COORDS[toCity] || [40.5140, 72.8161];
-  const routeCacheKey = "real_road_cache_" + encodeURIComponent(fromCity) + "_" + encodeURIComponent(toCity);
+  const routeCacheKey = "real_road_cache_v3_" + encodeURIComponent(fromCity) + "_" + encodeURIComponent(toCity);
 
-  // 1. Проверяем кэш
+  // 1. Проверяем актуальный кэш v3
   try {
     const cached = localStorage.getItem(routeCacheKey);
     if (cached) {
@@ -10274,7 +10323,9 @@ async function fetchRealRoadRoutes(fromCity, toCity) {
     }
   } catch (e) {}
 
-  // 2. Сервера реальной дорожной сети OSRM (основной и резервный зеркальный)
+  const baseVariants = computeAllRouteVariants(fromCity, toCity);
+
+  // 2. Сервера реальной дорожной сети OSRM (строго по ключевым точкам действующих автодорог КР)
   const osrmEndpoints = [
     "https://router.project-osrm.org/route/v1/driving/",
     "https://routing.openstreetmap.de/routed-car/route/v1/driving/"
@@ -10282,76 +10333,87 @@ async function fetchRealRoadRoutes(fromCity, toCity) {
 
   for (const baseUrl of osrmEndpoints) {
     try {
-      const url = baseUrl + c1[1] + "," + c1[0] + ";" + c2[1] + "," + c2[0] + "?overview=full&geometries=geojson&alternatives=true";
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000);
-      const res = await fetch(url, { signal: controller.signal });
+      const timeoutId = setTimeout(() => controller.abort(), 5500);
+
+      const mainRes = await queryOsrmAlongWaypoints(baseVariants[0].coords, baseUrl, controller);
+      let altRes = null;
+      if (baseVariants[1] && baseVariants[1].coords) {
+        try {
+          altRes = await queryOsrmAlongWaypoints(baseVariants[1].coords, baseUrl, controller);
+        } catch (e) {}
+      }
       clearTimeout(timeoutId);
 
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.routes && data.routes.length > 0) {
-          const variants = data.routes.map((rt, idx) => {
-            const distKm = Math.round(rt.distance / 1000);
-            const totalMinutes = Math.round(rt.duration / 60);
-            const hours = Math.floor(totalMinutes / 60);
-            const mins = totalMinutes % 60;
-            const durStr = hours > 0 ? ("~" + hours + " ч " + (mins > 0 ? mins + " мин" : "")) : ("~" + mins + " мин");
-            const latLngs = rt.geometry.coordinates.map(pt => [pt[1], pt[0]]);
-            const isMain = idx === 0;
+      if (mainRes && mainRes.coords.length > 10) {
+        const formatDur = (minsTotal) => {
+          const h = Math.floor(minsTotal / 60);
+          const m = minsTotal % 60;
+          return h > 0 ? ("~" + h + " ч " + (m > 0 ? m + " мин" : "")) : ("~" + m + " мин");
+        };
 
-            return {
-              id: idx,
-              name: isMain ? "Маршрут " + (idx + 1) + ": Основная трасса" : "Маршрут " + (idx + 1) + ": Объездной / Альтернативный",
-              badge: isMain ? "⚡ Быстрый (трасса)" : "🌾 Альтернатива",
-              badgeClass: isMain ? "green" : "blue",
-              distanceKm: distKm,
-              durationStr: durStr,
-              desc: isMain
-                ? "Реальная автомобильная дорога (" + distKm + " км, " + durStr + ")"
-                : "Альтернативный вариант проезда (" + distKm + " км, " + durStr + ")",
-              roadType: "Автомобильная трасса Кыргызстана (асфальт, перевалы)",
-              coords: latLngs
-            };
+        const variants = [
+          {
+            ...baseVariants[0],
+            distanceKm: mainRes.distanceKm,
+            durationStr: formatDur(mainRes.totalMinutes),
+            desc: "Действующая трасса КР (" + mainRes.distanceKm + " км, " + formatDur(mainRes.totalMinutes) + ")",
+            coords: mainRes.coords
+          }
+        ];
+
+        if (altRes && altRes.coords.length > 10) {
+          variants.push({
+            ...baseVariants[1],
+            distanceKm: altRes.distanceKm,
+            durationStr: formatDur(altRes.totalMinutes),
+            desc: "Альтернативный маршрут (" + altRes.distanceKm + " км, " + formatDur(altRes.totalMinutes) + ")",
+            coords: altRes.coords
           });
-
-          try {
-            localStorage.setItem(routeCacheKey, JSON.stringify(variants));
-          } catch (e) {}
-
-          return variants;
+        } else if (baseVariants[1]) {
+          variants.push(baseVariants[1]);
         }
+
+        try {
+          localStorage.setItem(routeCacheKey, JSON.stringify(variants));
+        } catch (e) {}
+
+        return variants;
       }
     } catch (err) {
       console.warn("OSRM endpoint failed, trying next:", err.message);
     }
   }
 
-  // 3. Умный топологический оффлайн-резерв по реальным дорожным коридорам Кыргызстана
-  return computeAllRouteVariants(fromCity, toCity);
+  // 3. Топологический оффлайн-резерв строго по действующим коридорам Кыргызстана
+  return baseVariants;
 }
 
 function computeAllRouteVariants(fromCity, toCity) {
   const c1 = CITY_COORDS[fromCity] || [42.8765, 74.6070];
   const c2 = CITY_COORDS[toCity] || [40.5140, 72.8161];
 
-  // Основные дорожные перевалы и узлы Кыргызстана:
-  const HUB_TOO_ASHUU = [42.3400, 73.7900]; // Тоннель Төө-Ашуу (3180 м)
-  const HUB_SUUSAMYR = [42.1900, 73.7300];  // Развилка Суусамыр
-  const HUB_ALA_BEL = [42.1200, 73.3500];   // Перевал Ала-Бель (3175 м)
-  const HUB_TOKKTOGUL = [41.8708, 72.9406]; // Токтогул
-  const HUB_JALAL_ABAD = [40.9333, 72.9833];// Джалал-Абад
-  const HUB_BOOM = [42.5600, 75.9200];      // Боомское ущелье
-  const HUB_BALYKCHY = [42.4602, 76.1870];  // Балыкчы
-  const HUB_KOCHKOR = [42.2167, 75.7500];   // Кочкор
-  const HUB_DOLON = [41.8500, 75.8000];     // Перевал Долон (3030 м)
-  const HUB_OTMOK = [42.3000, 73.1500];     // Перевал Өтмөк (3330 м)
-  const HUB_NOOKAT = [40.2667, 72.6167];    // Ноокат
-  const HUB_KYZYL_KIYA = [40.2572, 72.1278];// Кызыл-Кия
-  const HUB_KADAMJAY = [40.1333, 71.7333];  // Кадамжай
-  const HUB_KAZARMAN = [41.4000, 74.0300];  // Казарман (Север-Юг)
+  // Ключевые координаты действующих автотрасс Кыргызстана:
+  const HUB_SOSNOVKA = [42.6333, 73.8833];   // Сосновка (пост М41)
+  const HUB_TOO_ASHUU = [42.3400, 73.7900];  // Тоннель Төө-Ашуу
+  const HUB_SUUSAMYR = [42.1900, 73.7300];   // Суусамыр развилка
+  const HUB_ALA_BEL = [42.2480, 73.0460];    // Перевал Ала-Бель (М41)
+  const HUB_TOKKTOGUL = [41.8708, 72.9406];  // Токтогул (М41)
+  const HUB_KARAKUL = [41.6300, 72.6686];    // Кара-Куль (М41)
+  const HUB_TASH_KUMYR = [41.3467, 72.2178]; // Таш-Кумыр (М41)
+  const HUB_BAZAR_KORGON = [41.0378, 72.7486]; // Базар-Коргон (М41)
+  const HUB_JALAL_ABAD = [40.9333, 72.9833]; // Джалал-Абад (М41)
+  const HUB_UZGEN = [40.7667, 73.3000];      // Узген (М41)
+  const HUB_BOOM = [42.5600, 75.9200];       // Боомское ущелье (А365)
+  const HUB_BALYKCHY = [42.4602, 76.1870];   // Балыкчы
+  const HUB_KOCHKOR = [42.2167, 75.7500];    // Кочкор
+  const HUB_DOLON = [41.8500, 75.8000];      // Перевал Долон (А365)
+  const HUB_OTMOK = [42.3000, 73.1500];      // Перевал Өтмөк (Талас КР)
+  const HUB_NOOKAT = [40.2667, 72.6167];     // Ноокат
+  const HUB_KYZYL_KIYA = [40.2572, 72.1278]; // Кызыл-Кия
+  const HUB_KADAMJAY = [40.1333, 71.7333];   // Кадамжай
+  const HUB_KAZARMAN = [41.4000, 74.0300];   // Казарман (альтернатива Север-Юг)
 
-  // Определяем север и юг страны
   const isNorthFrom = c1[0] > 41.5;
   const isNorthTo = c2[0] > 41.5;
   const isCrossCountry = (isNorthFrom && !isNorthTo) || (!isNorthFrom && isNorthTo);
@@ -10362,16 +10424,20 @@ function computeAllRouteVariants(fromCity, toCity) {
   let name2 = "Маршрут 2: Альтернативный";
 
   if (isCrossCountry) {
-    // Маршрут через перевал Төө-Ашуу (М41)
+    const northPts = [HUB_SOSNOVKA, HUB_TOO_ASHUU, HUB_SUUSAMYR, HUB_ALA_BEL, HUB_TOKKTOGUL, HUB_KARAKUL, HUB_TASH_KUMYR, HUB_BAZAR_KORGON];
+    const endsNearJalal = getDistanceKm(c1[0], c1[1], HUB_JALAL_ABAD[0], HUB_JALAL_ABAD[1]) < 20 || getDistanceKm(c2[0], c2[1], HUB_JALAL_ABAD[0], HUB_JALAL_ABAD[1]) < 20;
+    const southPts = endsNearJalal ? [HUB_JALAL_ABAD] : [HUB_JALAL_ABAD, HUB_UZGEN];
+    const m41 = [...northPts, ...southPts];
+
     if (isNorthFrom) {
-      waypoints1 = [c1, [42.6300, 73.8700], HUB_TOO_ASHUU, HUB_SUUSAMYR, HUB_ALA_BEL, [41.9500, 72.9800], HUB_TOKKTOGUL, [41.3467, 72.2178], HUB_JALAL_ABAD, [40.7700, 73.3000], c2];
-      waypoints2 = [c1, HUB_BOOM, HUB_BALYKCHY, HUB_KOCHKOR, [41.9000, 74.4500], HUB_KAZARMAN, HUB_JALAL_ABAD, c2];
+      waypoints1 = filterDistinctWaypoints([c1, ...m41, c2]);
+      waypoints2 = filterDistinctWaypoints([c1, HUB_BOOM, HUB_BALYKCHY, HUB_KOCHKOR, [41.9000, 74.4500], HUB_KAZARMAN, HUB_JALAL_ABAD, c2]);
     } else {
-      waypoints1 = [c1, [40.7700, 73.3000], HUB_JALAL_ABAD, [41.3467, 72.2178], HUB_TOKKTOGUL, [41.9500, 72.9800], HUB_ALA_BEL, HUB_SUUSAMYR, HUB_TOO_ASHUU, [42.6300, 73.8700], c2];
-      waypoints2 = [c1, HUB_JALAL_ABAD, HUB_KAZARMAN, [41.9000, 74.4500], HUB_KOCHKOR, HUB_BALYKCHY, HUB_BOOM, c2];
+      waypoints1 = filterDistinctWaypoints([c1, ...m41.slice().reverse(), c2]);
+      waypoints2 = filterDistinctWaypoints([c1, HUB_JALAL_ABAD, HUB_KAZARMAN, [41.9000, 74.4500], HUB_KOCHKOR, HUB_BALYKCHY, HUB_BOOM, c2]);
     }
-    name1 = "Маршрут 1: Через перевал Төө-Ашуу (М41)";
-    name2 = "Маршрут 2: Через Казарман (Север — Юг)";
+    name1 = "Маршрут 1: Действующая трасса М41 (Төө-Ашуу — Токтогул)";
+    name2 = "Маршрут 2: Альтернативная Север — Юг (через Казарман)";
   } else if (isNorthFrom && isNorthTo) {
     // Внутри Севера (Чуй / Иссык-Куль / Нарын / Талас)
     const isTalas = c1[1] < 73.5 || c2[1] < 73.5;
@@ -10379,35 +10445,38 @@ function computeAllRouteVariants(fromCity, toCity) {
     const isNaryn = c1[0] < 41.7 || c2[0] < 41.7;
 
     if (isTalas) {
-      waypoints1 = [c1, [42.6300, 73.8700], HUB_TOO_ASHUU, HUB_SUUSAMYR, HUB_OTMOK, c2];
-      waypoints2 = [c1, [42.9000, 73.5000], [42.8000, 72.5000], c2];
-      name1 = "Маршрут 1: Через Төө-Ашуу и Өтмөк (КР)";
-      name2 = "Маршрут 2: По равнине";
+      const talasPts = [HUB_SOSNOVKA, HUB_TOO_ASHUU, [42.2560, 73.6000], HUB_OTMOK];
+      waypoints1 = filterDistinctWaypoints(c1[1] > c2[1] ? [c1, ...talasPts, c2] : [c1, ...talasPts.slice().reverse(), c2]);
+      waypoints2 = filterDistinctWaypoints([c1, [42.8458, 73.5350], [42.8900, 71.3900], c2]);
+      name1 = "Маршрут 1: Через Төө-Ашуу и Өтмөк (по КР)";
+      name2 = "Маршрут 2: Равнинный объезд (через границу РК)";
     } else if (isNaryn) {
-      waypoints1 = [c1, HUB_BOOM, HUB_BALYKCHY, HUB_KOCHKOR, HUB_DOLON, c2];
-      waypoints2 = [c1, HUB_TOO_ASHUU, HUB_SUUSAMYR, [41.9000, 74.4500], c2];
-      name1 = "Маршрут 1: Через перевал Долон (А365)";
+      const narynPts = [HUB_BOOM, HUB_BALYKCHY, HUB_KOCHKOR, HUB_DOLON];
+      waypoints1 = filterDistinctWaypoints(c1[0] > c2[0] ? [c1, ...narynPts, c2] : [c1, ...narynPts.slice().reverse(), c2]);
+      waypoints2 = filterDistinctWaypoints([c1, HUB_TOO_ASHUU, HUB_SUUSAMYR, [41.9300, 74.8300], c2]);
+      name1 = "Маршрут 1: Действующая трасса А365 (Боом — Долон)";
       name2 = "Маршрут 2: Через Суусамыр и Чаек";
     } else if (isIssykKul) {
-      waypoints1 = [c1, HUB_BOOM, HUB_BALYKCHY, [42.6100, 76.6000], [42.6503, 77.0841], c2];
-      waypoints2 = [c1, HUB_BOOM, HUB_BALYKCHY, [42.1500, 77.1800], [42.3400, 78.0000], c2];
-      name1 = "Маршрут 1: Северный берег (А363)";
-      name2 = "Маршрут 2: Южный берег (А363)";
+      waypoints1 = filterDistinctWaypoints([c1, HUB_BOOM, HUB_BALYKCHY, [42.6503, 77.0841], [42.7100, 77.6400], c2]);
+      waypoints2 = filterDistinctWaypoints([c1, HUB_BOOM, HUB_BALYKCHY, [42.1000, 76.9900], [42.3400, 78.0000], c2]);
+      name1 = "Маршрут 1: Северный берег А363 (Чолпон-Ата)";
+      name2 = "Маршрут 2: Южный берег А363 (Боконбаево)";
     } else {
       waypoints1 = [c1, [c1[0] * 0.5 + c2[0] * 0.5, c1[1] * 0.5 + c2[1] * 0.5], c2];
       waypoints2 = [c1, [c1[0] * 0.5 + c2[0] * 0.5 + 0.02, c1[1] * 0.5 + c2[1] * 0.5 - 0.02], c2];
     }
   } else {
     // Внутри Юга (Ош / Джалал-Абад / Баткен)
-    const isBatken = c1[1] < 71.8 || c2[1] < 71.8;
+    const isBatken = c1[1] < 72.3 || c2[1] < 72.3;
     if (isBatken) {
-      waypoints1 = [c1, HUB_NOOKAT, HUB_KYZYL_KIYA, HUB_KADAMJAY, c2];
-      waypoints2 = [c1, [40.4500, 72.5000], HUB_KYZYL_KIYA, c2];
-      name1 = "Маршрут 1: Через Ноокат и Кызыл-Кия";
-      name2 = "Маршрут 2: Через Араван (Объездной)";
+      const southWestPts = [HUB_NOOKAT, HUB_KYZYL_KIYA, HUB_KADAMJAY];
+      waypoints1 = filterDistinctWaypoints(c1[1] > c2[1] ? [c1, ...southWestPts, c2] : [c1, ...southWestPts.slice().reverse(), c2]);
+      waypoints2 = filterDistinctWaypoints([c1, [40.4500, 72.5000], HUB_KYZYL_KIYA, c2]);
+      name1 = "Маршрут 1: Действующая трасса КР (Ноокат — Кызыл-Кия)";
+      name2 = "Маршрут 2: Через Араван";
     } else {
-      waypoints1 = [c1, HUB_JALAL_ABAD, [40.7700, 73.3000], c2];
-      waypoints2 = [c1, [40.8500, 73.0000], c2];
+      waypoints1 = filterDistinctWaypoints([c1, HUB_UZGEN, c2]);
+      waypoints2 = filterDistinctWaypoints([c1, [40.8500, 73.0000], c2]);
     }
   }
 
@@ -11929,7 +11998,7 @@ function renderReviewsList(targetType, targetId) {
     if (isMock) return false;
 
     if (targetType === "app") return r.targetType === "app";
-    return r.targetType === "driver" && String(r.targetId) === String(targetId);
+    return (r.targetType === "driver" || r.targetType === "ride") && String(r.targetId) === String(targetId);
   });
 
   // Если реальных отзывов еще нет — показываем честное сообщение

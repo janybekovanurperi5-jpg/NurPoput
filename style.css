@@ -4509,3 +4509,173 @@ main {
     color: #059669 !important;
   }
 }
+
+/* =========================================================================
+   ЕДИНЫЙ СТИЛЬ МАТОВОГО СТЕКЛА (FROSTED GLASS) ДЛЯ ВСЕХ ЭЛЕМЕНТОВ ПРИЛОЖЕНИЯ
+   ========================================================================= */
+body {
+  background: linear-gradient(145deg, #dff1ea 0%, #edf3f8 50%, #dfece8 100%) !important;
+  background-attachment: fixed !important;
+}
+
+/* Нижняя панель навигации — эталонный эффект матового стекла */
+.mobile-bottom-nav {
+  background: rgba(255, 255, 255, 0.72) !important;
+  backdrop-filter: blur(18px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(165%) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.7) !important;
+  box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.08) !important;
+}
+
+/* Шапка, выпадающие меню, табы, чипы и боковое меню */
+.header,
+.navigation,
+.lang-dropdown-menu,
+.lang-current-trigger,
+.header-icon-btn,
+.account-button,
+.home-tab-btn,
+.category-pill-btn,
+.gis-map-header,
+.gis-filter-chip,
+.map-floating-controls .map-ctrl-btn,
+.map-search-box,
+.map-search-results-dropdown,
+.trip-bottom-panel,
+.route-variant-card,
+.trip-metric-item,
+.rides-subtabs-nav button,
+.profile-tabs button {
+  background: rgba(255, 255, 255, 0.72) !important;
+  backdrop-filter: blur(16px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
+  border-color: rgba(255, 255, 255, 0.68) !important;
+}
+
+/* Карточки, блоки, формы, профили, панели */
+.hero,
+.home-search-card,
+.card-item,
+.ride-card,
+.feature-card,
+.form-card,
+.admin-user-card,
+.profile-menu-card,
+.profile-menu-item,
+.profile-hero-card,
+.balance-card,
+.balance-topup-card,
+.bank-details-box,
+.stat-card,
+.admin-stat-card,
+.empty-state,
+.safety-card,
+.review-item-card,
+.notification-item,
+.thread-card,
+.referral-box,
+.poi-card-content,
+.home-women-filter-box,
+.auth-card,
+.chat-panel,
+.chat-message:not(.mine),
+.driver-seat-control,
+.btn-seat-step,
+.quick-topup-item:hover {
+  background: rgba(255, 255, 255, 0.70) !important;
+  backdrop-filter: blur(16px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  box-shadow: 0 8px 26px rgba(15, 23, 42, 0.06) !important;
+}
+
+/* Второстепенные и акцентные кнопки в едином стеклянном стиле */
+.secondary-button,
+.text-button,
+.nav-link {
+  background: rgba(255, 255, 255, 0.66) !important;
+  backdrop-filter: blur(12px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(150%) !important;
+  border: 1px solid rgba(203, 213, 225, 0.65) !important;
+}
+
+.text-button {
+  background: rgba(255, 255, 255, 0.45) !important;
+  padding: 6px 12px;
+  border-radius: 10px;
+}
+
+.primary-button,
+.home-tab-btn.active,
+.category-pill-btn.active,
+.gis-filter-chip.active,
+.rides-subtabs-nav button.active,
+.profile-tabs button.active,
+.trip-action-btn.start {
+  background: rgba(5, 150, 105, 0.84) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+  box-shadow: 0 6px 20px rgba(5, 150, 105, 0.22) !important;
+  color: #ffffff !important;
+}
+
+.primary-button:hover {
+  background: rgba(4, 120, 87, 0.92) !important;
+}
+
+/* Поля ввода, селекты, текстовые области */
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea,
+.input-field,
+.map-city-select,
+.referral-link-input-group input {
+  background: rgba(255, 255, 255, 0.58) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  border: 1px solid rgba(148, 163, 184, 0.42) !important;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):focus,
+select:focus,
+textarea:focus {
+  background: rgba(255, 255, 255, 0.82) !important;
+  border-color: rgba(5, 150, 105, 0.75) !important;
+}
+
+/* Модальные окна и диалоговые панели */
+.modal-overlay {
+  background: rgba(15, 23, 42, 0.38) !important;
+  backdrop-filter: blur(6px) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+}
+
+.modal-content,
+#sosEmergencyModal > div,
+#bookingModal > div,
+#rideRequestModal > div,
+#passengerRequestModal > div,
+#reviewsModal .modal-content,
+#referralModal .modal-content,
+#modalReportCoverage .modal-content {
+  background: rgba(255, 255, 255, 0.82) !important;
+  backdrop-filter: blur(22px) saturate(170%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(170%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.78) !important;
+  box-shadow: 0 18px 46px rgba(15, 23, 42, 0.16) !important;
+}
+
+/* Внутренние баннеры и пилюли */
+.home-free-pill,
+.gis-badge-live,
+.seats-badge,
+.seats-pill-muted,
+.car-color-tag,
+.card-comment,
+.card-quote-box {
+  background: rgba(255, 255, 255, 0.58) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  border: 1px solid rgba(203, 213, 225, 0.55) !important;
+}
