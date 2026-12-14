@@ -1,10 +1,10 @@
-const CACHE_NAME = "nurpoput-v34";
+const CACHE_NAME = "nurpoput-v35";
 const OFFLINE_URL = '/offline.html';
 const ASSETS = [
   '/',
-  '/index.html?v=20261203_2130',
-  '/style.css?v=20261203_2130',
-  '/script.js?v=20261203_2130',
+  '/index.html?v=20261206_2255',
+  '/style.css?v=20261206_2255',
+  '/script.js?v=20261206_2255',
   '/vendor/leaflet/leaflet.css',
   '/vendor/leaflet/leaflet.js',
   '/manifest.json',

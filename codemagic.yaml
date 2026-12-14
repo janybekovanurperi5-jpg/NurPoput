@@ -1,0 +1,121 @@
+workflows:
+  nurpoput-ios-unsigned:
+    name: NurPoput iOS (.ipa)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      node: 22
+      xcode: latest
+    scripts:
+      - name: Install dependencies
+        script: |
+          npm install
+      - name: Prepare web assets and iOS project
+        script: |
+          node << 'EOF'
+          const fs = require("fs");
+          const path = require("path");
+          const files = [
+            "index.html", "200.html", "404.html", "offline.html", "privacy.html",
+            "manifest.json", "robots.txt", "sitemap.xml", "script.js", "style.css", "sw.js",
+            "apple-touch-icon.png", "apple-touch-icon-180x180.png",
+            "icon-192.png", "icon-192.svg", "icon-512.png", "icon-512.svg",
+            "screenshot-desktop.png", "screenshot-mobile.png"
+          ];
+          fs.rmSync("www", { recursive: true, force: true });
+          fs.mkdirSync("www", { recursive: true });
+          let count = 0;
+          for (const f of files) {
+            if (fs.existsSync(f)) {
+              fs.copyFileSync(f, path.join("www", f));
+              count++;
+            }
+          }
+          const leafletSrc = fs.existsSync(path.join("vendor", "leaflet"))
+            ? path.join("vendor", "leaflet")
+            : path.join("node_modules", "leaflet", "dist");
+          if (fs.existsSync(leafletSrc)) {
+            fs.cpSync(leafletSrc, path.join("www", "vendor", "leaflet"), { recursive: true });
+            console.log("Copied local Leaflet assets to www/vendor/leaflet");
+          }
+          console.log("Copied to www:", count);
+          EOF
+          rm -rf ios
+          npx cap add ios
+          node << 'EOF'
+          const fs = require("fs");
+          const pbxPath = "ios/App/App.xcodeproj/project.pbxproj";
+          if (fs.existsSync(pbxPath)) {
+            let pbx = fs.readFileSync(pbxPath, "utf8");
+            pbx = pbx.replace(/CURRENT_PROJECT_VERSION = \d+;/g, "CURRENT_PROJECT_VERSION = 3;");
+            pbx = pbx.replace(/MARKETING_VERSION = [^;]+;/g, "MARKETING_VERSION = 1.0.3;");
+            pbx = pbx.replace(/CODE_SIGN_STYLE = Automatic;/g, "CODE_SIGN_STYLE = Manual;");
+            fs.writeFileSync(pbxPath, pbx, "utf8");
+          }
+          const plistPath = "ios/App/App/Info.plist";
+          if (fs.existsSync(plistPath)) {
+            let plist = fs.readFileSync(plistPath, "utf8");
+            if (!plist.includes("NSLocationWhenInUseUsageDescription")) {
+              const extra = `
+          \t<key>NSLocationWhenInUseUsageDescription</key>
+          \t<string>Приложению NurPoput требуется доступ к геолокации для отображения вашего местоположения на карте и отслеживания поездки.</string>
+          \t<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+          \t<string>Доступ к геолокации используется во время активной поездки для передачи маршрута пассажирам.</string>
+          \t<key>NSCameraUsageDescription</key>
+          \t<string>Камера используется для загрузки фото профиля и документов водителя.</string>
+          \t<key>NSPhotoLibraryUsageDescription</key>
+          \t<string>Доступ к фотогалерее нужен для выбора аватара и фотографий автомобиля.</string>
+          \t<key>LSApplicationQueriesSchemes</key>
+          \t<array>
+          \t\t<string>tel</string>
+          \t\t<string>mailto</string>
+          \t</array>
+          </dict>`;
+              plist = plist.replace(/<\/dict>\s*<\/plist>/, extra + "\n</plist>");
+              fs.writeFileSync(plistPath, plist, "utf8");
+            }
+          }
+          EOF
+      - name: Generate iOS icons and splash
+        script: |
+          node << 'EOF'
+          const fs = require("fs");
+          (async () => {
+            if (!fs.existsSync("icon-512.png")) return;
+            fs.mkdirSync("assets", { recursive: true });
+            const sharp = require(require.resolve("sharp", { paths: [process.cwd(), "node_modules/@capacitor/assets/node_modules"] }));
+            await sharp("icon-512.png").resize(1024, 1024).png().toFile("assets/icon-only.png");
+            await sharp("icon-512.png").resize(1024, 1024).png().toFile("assets/icon-foreground.png");
+            await sharp({ create: { width: 1024, height: 1024, channels: 4, background: { r: 8, g: 127, b: 91, alpha: 1 } } }).png().toFile("assets/icon-background.png");
+            const logo = await sharp("icon-512.png").resize(600, 600).png().toBuffer();
+            await sharp({ create: { width: 2732, height: 2732, channels: 4, background: { r: 8, g: 127, b: 91, alpha: 1 } } }).composite([{ input: logo, gravity: "center" }]).png().toFile("assets/splash.png");
+          })();
+          EOF
+          npx capacitor-assets generate --ios || true
+      - name: Sync Capacitor iOS and build unsigned IPA
+        script: |
+          npx cap sync ios
+          cd ios/App
+          xcodebuild \
+            -project App.xcodeproj \
+            -scheme App \
+            -derivedDataPath "$PWD/build/DerivedData" \
+            -resolvePackageDependencies
+          xcodebuild build \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$PWD/build/DerivedData" \
+            SYMROOT="$PWD/build" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_STYLE=Manual
+          mkdir -p "$PWD/build/ipa/Payload"
+          cp -R "$PWD/build/Release-iphoneos/App.app" "$PWD/build/ipa/Payload/"
+          cd "$PWD/build/ipa"
+          zip -r -y "$PWD/../NurPoput-v1.0.3.ipa" Payload
+    artifacts:
+      - ios/App/build/NurPoput-v1.0.3.ipa
